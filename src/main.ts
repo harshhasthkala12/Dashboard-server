@@ -17,8 +17,19 @@ async function bootstrap() {
     }),
   );
 
+  const allowedOrigins = [
+    'http://localhost:3001',
+    'https://harshhasthkala-dashboard.vercel.app',
+  ];
+
   app.enableCors({
-    origin: 'http://localhost:3001',
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error('Not allowed by CORS'));
+    },
     credentials: true,
   });
 
@@ -28,14 +39,19 @@ async function bootstrap() {
     .setVersion('1.0')
     .addBearerAuth()
     .build();
-  const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
+
+  const swaggerDocument = SwaggerModule.createDocument(
+    app,
+    swaggerConfig,
+  );
+
   SwaggerModule.setup('api/docs', app, swaggerDocument);
 
-  await app.listen(process.env.PORT || 5000);
+  const port = Number(process.env.PORT) || 5000;
 
-  console.log(
-    `🚀 Admin Backend running on http://localhost:${process.env.PORT || 5000}`,
-  );
+  await app.listen(port, '0.0.0.0');
+
+  console.log(`🚀 Admin Backend running on port ${port}`);
 }
 
 bootstrap();
