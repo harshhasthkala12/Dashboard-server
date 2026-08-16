@@ -70,12 +70,18 @@ export class ProductAttributeDto {
 }
 
 export class ProductSpecificationDto {
-  @ApiProperty({ example: 'Material' }) @IsString() name!: string;
-  @ApiProperty({ example: 'Wood' }) @IsString() value!: string;
-  @ApiPropertyOptional({ example: 'General' })
+  @ApiPropertyOptional({ default: false })
   @IsOptional()
-  @IsString()
-  group?: string;
+  @IsBoolean()
+  text?: boolean;
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  images?: boolean;
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  spotify_link?: boolean;
 }
 
 export class ProductSeoDto {
@@ -140,12 +146,11 @@ export class CreateProductDto {
   @ValidateNested({ each: true })
   @Type(() => ProductAttributeDto)
   attributes?: ProductAttributeDto[];
-  @ApiPropertyOptional({ type: [ProductSpecificationDto] })
+  @ApiPropertyOptional({ type: ProductSpecificationDto })
   @IsOptional()
-  @IsArray()
-  @ValidateNested({ each: true })
+  @ValidateNested()
   @Type(() => ProductSpecificationDto)
-  specifications?: ProductSpecificationDto[];
+  specifications?: ProductSpecificationDto;
   @ApiProperty({ example: 999, minimum: 0 })
   @IsNumber()
   @Min(0)

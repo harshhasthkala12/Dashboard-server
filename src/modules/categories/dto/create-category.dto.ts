@@ -47,10 +47,6 @@ export class CreateCategoryDto {
   @IsInt()
   @Min(0)
   level?: number;
-  @ApiPropertyOptional({ default: 0 })
-  @IsOptional()
-  @IsInt()
-  sortOrder?: number;
   @ApiPropertyOptional({ default: true })
   @IsOptional()
   @IsBoolean()

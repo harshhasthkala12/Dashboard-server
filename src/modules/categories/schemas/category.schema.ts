@@ -37,7 +37,6 @@ export class Category {
   })
   ancestors!: Types.ObjectId[];
   @Prop({ default: 0, min: 0 }) level!: number;
-  @Prop({ default: 0 }) sortOrder!: number;
   @Prop({ default: true }) isActive!: boolean;
   createdAt!: Date;
   updatedAt!: Date;
@@ -49,10 +48,6 @@ export const CategorySchema = SchemaFactory.createForClass(Category);
 CategorySchema.index(
   { slug: 1 },
   { unique: true, name: 'category_slug_unique' },
-);
-CategorySchema.index(
-  { parent: 1, isActive: 1, sortOrder: 1 },
-  { name: 'category_children_listing' },
 );
 CategorySchema.index(
   { ancestors: 1, isActive: 1 },
@@ -68,8 +63,4 @@ CategorySchema.index(
     name: 'category_text_search',
     weights: { name: 10, 'seo.keywords': 5, description: 2 },
   },
-);
-CategorySchema.index(
-  { isActive: 1, level: 1, sortOrder: 1, name: 1 },
-  { name: 'category_tree_listing' },
 );

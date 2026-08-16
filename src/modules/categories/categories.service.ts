@@ -11,6 +11,9 @@ import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { Category, CategoryDocument } from './schemas/category.schema';
 
+const CATEGORY_FIELDS =
+  'name slug description image seo parent ancestors level isActive createdAt updatedAt';
+
 @Injectable()
 export class CategoriesService {
   constructor(
@@ -20,25 +23,51 @@ export class CategoriesService {
     private readonly productModel: Model<ProductDocument>,
   ) {}
 
-  findAll() {
-    return this.categoryModel
+  async findAll() {
+    const categories = await this.categoryModel
       .find()
-      .sort({ sortOrder: 1, name: 1 })
+      .select(CATEGORY_FIELDS)
       .lean()
       .exec();
+    if (categories.length === 0) return [];
+
+    const counts = await this.productModel.aggregate<{
+      _id: Types.ObjectId;
+      productCount: number;
+    }>([
+      { $match: { category: { $in: categories.map(({ _id }) => _id) } } },
+      { $group: { _id: '$category', productCount: { $sum: 1 } } },
+    ]);
+    const countByCategory = new Map(
+      counts.map(({ _id, productCount }) => [_id.toString(), productCount]),
+    );
+    return categories.map((category) => ({
+      ...category,
+      productCount: countByCategory.get(category._id.toString()) ?? 0,
+    }));
   }
 
   async findOne(id: string) {
     this.validateId(id);
-    const category = await this.categoryModel.findById(id).lean().exec();
+    const category = await this.categoryModel
+      .findById(id)
+      .select(CATEGORY_FIELDS)
+      .lean()
+      .exec();
     if (!category) throw new NotFoundException('Category not found');
-    return category;
+    return this.withProductCount(category);
+  }
+
+  async count() {
+    return { count: await this.categoryModel.countDocuments().exec() };
   }
 
   async create(dto: CreateCategoryDto) {
     try {
       const category = await this.categoryModel.create({ ...dto, image: null });
-      return await this.refreshImage(category._id);
+      const created = await this.refreshImage(category._id);
+      if (!created) throw new NotFoundException('Category not found');
+      return this.withProductCount(created.toObject());
     } catch (error) {
       this.handleWriteError(error);
     }
@@ -56,9 +85,10 @@ export class CategoriesService {
           { ...dto, image },
           { new: true, runValidators: true },
         )
+        .select(CATEGORY_FIELDS)
         .exec();
       if (!category) throw new NotFoundException('Category not found');
-      return category;
+      return this.withProductCount(category.toObject());
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
       this.handleWriteError(error);
@@ -69,10 +99,11 @@ export class CategoriesService {
     this.validateId(id);
     const category = await this.categoryModel
       .findByIdAndDelete(id)
+      .select(CATEGORY_FIELDS)
       .lean()
       .exec();
     if (!category) throw new NotFoundException('Category not found');
-    return category;
+    return this.withProductCount(category);
   }
 
   private async refreshImage(categoryId: Types.ObjectId) {
@@ -83,6 +114,7 @@ export class CategoriesService {
         { image },
         { new: true, runValidators: true },
       )
+      .select(CATEGORY_FIELDS)
       .exec();
   }
 
@@ -95,6 +127,15 @@ export class CategoriesService {
       .exec();
     const url = product?.images?.[0]?.url;
     return url ? { url } : null;
+  }
+
+  private async withProductCount<T extends { _id: Types.ObjectId }>(
+    category: T,
+  ): Promise<T & { productCount: number }> {
+    const productCount = await this.productModel
+      .countDocuments({ category: category._id })
+      .exec();
+    return { ...category, productCount };
   }
 
   private validateId(id: string) {

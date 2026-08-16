@@ -53,9 +53,9 @@ export class ProductAttribute {
 
 @Schema({ _id: false })
 export class ProductSpecification {
-  @Prop({ required: true, trim: true }) name!: string;
-  @Prop({ required: true, trim: true }) value!: string;
-  @Prop({ trim: true }) group?: string;
+  @Prop({ default: false }) text!: boolean;
+  @Prop({ default: false }) images!: boolean;
+  @Prop({ default: false }) spotify_link!: boolean;
 }
 
 @Schema({ _id: false })
@@ -107,8 +107,8 @@ export class Product {
   @Prop({ type: [variantSchema], default: [] }) variants!: ProductVariant[];
   @Prop({ type: [attributeSchema], default: [] })
   attributes!: ProductAttribute[];
-  @Prop({ type: [specificationSchema], default: [] })
-  specifications!: ProductSpecification[];
+  @Prop({ type: specificationSchema, default: () => ({}) })
+  specifications!: ProductSpecification;
   @Prop({ required: true, min: 0 }) pricing!: number;
   @Prop({
     type: MongooseSchema.Types.ObjectId,

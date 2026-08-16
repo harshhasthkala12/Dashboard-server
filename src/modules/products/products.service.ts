@@ -5,9 +5,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { Model, QueryFilter, Types } from 'mongoose';
 import { CreateProductDto } from './dto/create-product.dto';
-import { ProductQueryDto } from './dto/product-query.dto';
+import { ProductQueryDto, ProductSortOrder } from './dto/product-query.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { Product, ProductDocument } from './schemas/product.schema';
 
@@ -19,23 +19,68 @@ export class ProductsService {
   ) {}
 
   async findAll(query: ProductQueryDto) {
+    if (
+      query.minPrice !== undefined &&
+      query.maxPrice !== undefined &&
+      query.minPrice > query.maxPrice
+    )
+      throw new BadRequestException('minPrice cannot exceed maxPrice');
+
+    const filter: QueryFilter<Product> = {};
+    const search = query.search?.trim();
+    if (search) {
+      const pattern = new RegExp(this.escapeRegExp(search), 'i');
+      filter.$or = [
+        { name: pattern },
+        { slug: pattern },
+        { productId: pattern },
+        { 'variants.sku': pattern },
+      ];
+    }
+    if (query.category) filter.category = new Types.ObjectId(query.category);
+    if (query.status) filter.status = query.status;
+    if (query.isAvailable !== undefined) filter.isAvailable = query.isAvailable;
+    if (query.isFeatured !== undefined) filter.isFeatured = query.isFeatured;
+    if (query.minPrice !== undefined || query.maxPrice !== undefined) {
+      filter.pricing = {
+        ...(query.minPrice === undefined ? {} : { $gte: query.minPrice }),
+        ...(query.maxPrice === undefined ? {} : { $lte: query.maxPrice }),
+      };
+    }
+
     const skip = (query.page - 1) * query.limit;
-    const [items, total] = await Promise.all([
+    const [products, total] = await Promise.all([
       this.productModel
-        .find()
-        .sort({ createdAt: -1 })
+        .find(filter)
+        .sort({
+          [query.sortBy]: query.sortOrder === ProductSortOrder.ASC ? 1 : -1,
+        })
         .skip(skip)
         .limit(query.limit)
         .lean()
         .exec(),
-      this.productModel.countDocuments().exec(),
+      this.productModel.countDocuments(filter).exec(),
     ]);
     return {
-      items,
-      total,
-      page: query.page,
-      limit: query.limit,
-      totalPages: Math.ceil(total / query.limit),
+      products,
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.ceil(total / query.limit),
+      },
+    };
+  }
+
+  async getStats() {
+    const [totalProducts, activeProducts] = await Promise.all([
+      this.productModel.countDocuments().exec(),
+      this.productModel.countDocuments({ status: 'active' }).exec(),
+    ]);
+
+    return {
+      totalProducts,
+      activeProducts,
     };
   }
 
@@ -78,6 +123,10 @@ export class ProductsService {
   private validateId(id: string) {
     if (!Types.ObjectId.isValid(id))
       throw new BadRequestException('Invalid product ID');
+  }
+
+  private escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
   private handleWriteError(error: unknown): never {

@@ -42,22 +42,30 @@ export class ProductsController {
   constructor(
     private readonly productsService: ProductsService,
     private readonly storageService: StorageService,
-  ) {}
+  ) { }
 
   @Get()
-  @ApiOperation({ summary: 'List products for admin' })
-  @ApiOkResponse({ description: 'Paginated product list' })
+  @ApiOperation({
+    summary: 'List and filter products for admin',
+    description:
+      'Filters can be combined. Search checks name, slug, productId, and variant SKU without category lookups.',
+  })
+  @ApiOkResponse({
+    description: 'Paginated product list',
+    schema: {
+      example: {
+        products: [],
+        pagination: {
+          page: 1,
+          limit: 20,
+          total: 100,
+          totalPages: 5,
+        },
+      },
+    },
+  })
   findAll(@Query() query: ProductQueryDto) {
     return this.productsService.findAll(query);
-  }
-
-  @Get(':id')
-  @ApiOperation({ summary: 'Get one product by ObjectId' })
-  @ApiParam({ name: 'id', example: '507f1f77bcf86cd799439011' })
-  @ApiOkResponse({ description: 'Product found' })
-  @ApiNotFoundResponse({ description: 'Product not found' })
-  findOne(@Param('id') id: string) {
-    return this.productsService.findOne(id);
   }
 
   @Post()
@@ -91,8 +99,8 @@ export class ProductsController {
           accepted
             ? null
             : new BadRequestException(
-                'Only JPG, JPEG, PNG, GIF, and WEBP images are allowed',
-              ),
+              'Only JPG, JPEG, PNG, GIF, and WEBP images are allowed',
+            ),
           accepted,
         );
       },
@@ -136,6 +144,21 @@ export class ProductsController {
     };
   }
 
+  @Get('stats')
+  @ApiOperation({ summary: 'Get product statistics' })
+  @ApiOkResponse({
+    description: 'Total and active product counts',
+    schema: {
+      example: {
+        totalProducts: 120,
+        activeProducts: 85,
+      },
+    },
+  })
+  getStats() {
+    return this.productsService.getStats();
+  }
+
   @Delete('images')
   @ApiOperation({
     summary: 'Delete a product image from Firebase Storage',
@@ -145,6 +168,15 @@ export class ProductsController {
   @ApiOkResponse({ description: 'Image deleted' })
   deleteImage(@Body() dto: DeleteProductImageDto) {
     return this.storageService.deleteImage(dto.path);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get one product by ObjectId' })
+  @ApiParam({ name: 'id', example: '507f1f77bcf86cd799439011' })
+  @ApiOkResponse({ description: 'Product found' })
+  @ApiNotFoundResponse({ description: 'Product not found' })
+  findOne(@Param('id') id: string) {
+    return this.productsService.findOne(id);
   }
 
   @Patch(':id')
