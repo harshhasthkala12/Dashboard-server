@@ -18,4 +18,11 @@ export const envValidationSchema = Joi.object({
 
   OTP_EXPIRE_MINUTES: Joi.number().default(5),
   OTP_RESEND_SECONDS: Joi.number().default(60),
+
+  FIREBASE_PROJECT_ID: Joi.string().required(),
+  FIREBASE_CLIENT_EMAIL: Joi.string().required(),
+  FIREBASE_PRIVATE_KEY: Joi.string().required(),
+  FIREBASE_STORAGE_BUCKET: Joi.string()
+    .pattern(/^(?!gs:\/\/).+$/)
+    .required(),
 });

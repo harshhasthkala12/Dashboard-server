@@ -6,6 +6,8 @@ import { AppService } from './app.service';
 import configuration from './config/configuration';
 import { envValidationSchema } from './config/env.validation';
 import { AuthModule } from './modules/auth/auth.module';
+import { ProductsModule } from './modules/products/products.module';
+import { CategoriesModule } from './modules/categories/categories.module';
 
 @Module({
   imports: [
@@ -23,10 +25,12 @@ import { AuthModule } from './modules/auth/auth.module';
     }),
 
     AuthModule,
+    ProductsModule,
+    CategoriesModule,
   ],
 
   controllers: [AppController],
 
   providers: [AppService],
 })
-export class AppModule { }
+export class AppModule {}

@@ -11,7 +11,8 @@ export default () => ({
   },
 
   admin: {
-    emails: process.env.ADMIN_EMAILS?.split(',').map((email) => email.trim()) ?? [],
+    emails:
+      process.env.ADMIN_EMAILS?.split(',').map((email) => email.trim()) ?? [],
   },
 
   mail: {
@@ -25,5 +26,12 @@ export default () => ({
   otp: {
     expireMinutes: Number(process.env.OTP_EXPIRE_MINUTES),
     resendSeconds: Number(process.env.OTP_RESEND_SECONDS),
+  },
+
+  firebase: {
+    projectId: process.env.FIREBASE_PROJECT_ID,
+    clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+    privateKey: process.env.FIREBASE_PRIVATE_KEY,
+    storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
   },
 });
