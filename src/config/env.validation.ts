@@ -7,17 +7,7 @@ export const envValidationSchema = Joi.object({
 
   JWT_SECRET: Joi.string().required(),
   JWT_EXPIRES: Joi.string().default('7d'),
-
-  ADMIN_EMAILS: Joi.string().required(),
-
-  MAIL_HOST: Joi.string().required(),
-  MAIL_PORT: Joi.number().required(),
-  MAIL_USER: Joi.string().required(),
-  MAIL_PASS: Joi.string().required(),
-  MAIL_FROM: Joi.string().required(),
-
-  OTP_EXPIRE_MINUTES: Joi.number().default(5),
-  OTP_RESEND_SECONDS: Joi.number().default(60),
+  AUTH_ISSUER_SECRET: Joi.string().min(32).required(),
 
   FIREBASE_PROJECT_ID: Joi.string().required(),
   FIREBASE_CLIENT_EMAIL: Joi.string().required(),

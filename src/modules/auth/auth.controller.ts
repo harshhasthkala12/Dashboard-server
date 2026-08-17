@@ -1,14 +1,26 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiForbiddenResponse,
+  ApiHeader,
   ApiOkResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { Request } from 'express';
 import { AuthService } from './auth.service';
-import { SendOtpDto } from './dto/send-otp.dto';
-import { VerifyOtpDto } from './dto/verify-otp.dto';
+import { LoginDto } from './dto/login.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
 interface AuthenticatedRequest extends Request {
@@ -24,14 +36,23 @@ interface AuthenticatedRequest extends Request {
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @Post('send-otp')
-  sendOtp(@Body() dto: SendOtpDto) {
-    return this.authService.sendOtp(dto.email);
-  }
-
-  @Post('verify-otp')
-  verifyOtp(@Body() dto: VerifyOtpDto) {
-    return this.authService.verifyOtp(dto);
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  @ApiHeader({
+    name: 'X-Auth-Issuer-Secret',
+    description: 'Server-to-server secret held by the Next.js auth function',
+    required: true,
+  })
+  @ApiBody({ type: LoginDto })
+  @ApiOkResponse({
+    schema: { example: { token: 'eyJhbGciOiJIUzI1NiIs...' } },
+  })
+  @ApiForbiddenResponse({ description: 'Invalid auth issuer credentials' })
+  login(
+    @Body() dto: LoginDto,
+    @Headers('x-auth-issuer-secret') issuerSecret: string | undefined,
+  ) {
+    return this.authService.login(dto.email, issuerSecret);
   }
 
   @Get('me')
@@ -40,7 +61,7 @@ export class AuthController {
   @ApiOkResponse({
     schema: {
       example: {
-        _id: '507f1f77bcf86cd799439011',
+        _id: 'admin@example.com',
         email: 'admin@example.com',
         isVerified: true,
       },

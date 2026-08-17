@@ -1,80 +1,39 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { MailService } from './services/mail.service';
-import { OtpService } from './services/otp.service';
-import { Model } from 'mongoose';
-import { AdminUser, AdminUserDocument } from './schemas/admin-user.schema';
-import { InjectModel } from '@nestjs/mongoose';
 import { JwtService } from '@nestjs/jwt';
-import { VerifyOtpDto } from './dto/verify-otp.dto';
+import { timingSafeEqual } from 'crypto';
 
 @Injectable()
 export class AuthService {
-    constructor(
-        @InjectModel(AdminUser.name)
-        private readonly adminModel: Model<AdminUserDocument>,
+  constructor(
+    private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
+  ) {}
 
-        private readonly otpService: OtpService,
-
-        private readonly mailService: MailService,
-
-        private readonly jwtService: JwtService,
-
-        private readonly configService: ConfigService,
-    ) { }
-    private isAllowedEmail(email: string): boolean {
-
-        const allowed =
-            this.configService.get<string[]>('admin.emails') ?? [];
-
-        return allowed.includes(email.toLowerCase());
-    }
-    async sendOtp(email: string) {
-
-        if (!this.isAllowedEmail(email)) {
-            throw new ForbiddenException(
-                'This email is not authorized.',
-            );
-        }
-
-        const otp =
-            await this.otpService.createOtp(email);
-
-        await this.mailService.sendOtp(
-            email,
-            otp,
-        );
-
-        return {
-            message: 'OTP sent successfully',
-        };
+  login(email: string, issuerSecret: string | undefined) {
+    if (!this.isValidIssuerSecret(issuerSecret)) {
+      throw new ForbiddenException('Invalid auth issuer credentials.');
     }
 
-    async verifyOtp(dto: VerifyOtpDto) {
-        await this.otpService.verifyOtp(
-            dto.email,
-            dto.otp,
-        );
+    const normalizedEmail = email.trim().toLowerCase();
+    const token = this.jwtService.sign({
+      sub: normalizedEmail,
+      email: normalizedEmail,
+    });
 
-        let admin = await this.adminModel.findOne({
-            email: dto.email,
-        });
+    return { token };
+  }
 
-        if (!admin) {
-            admin = await this.adminModel.create({
-                email: dto.email,
-                isVerified: true,
-            });
-        }
+  private isValidIssuerSecret(candidate: string | undefined): boolean {
+    if (!candidate) return false;
 
-        const token = this.jwtService.sign({
-            sub: admin._id,
-            email: admin.email,
-        });
+    const expected = this.configService.getOrThrow<string>('auth.issuerSecret');
+    const candidateBuffer = Buffer.from(candidate);
+    const expectedBuffer = Buffer.from(expected);
 
-        return {
-            token,
-            admin,
-        };
-    }
+    return (
+      candidateBuffer.length === expectedBuffer.length &&
+      timingSafeEqual(candidateBuffer, expectedBuffer)
+    );
+  }
 }
