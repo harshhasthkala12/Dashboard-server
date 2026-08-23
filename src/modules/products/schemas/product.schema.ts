@@ -52,7 +52,7 @@ export class ProductAttribute {
 }
 
 @Schema({ _id: false })
-export class ProductSpecification {
+export class ProductCustomization {
   @Prop({ default: false }) text!: boolean;
   @Prop({ default: false }) images!: boolean;
   @Prop({ default: false }) spotify_link!: boolean;
@@ -78,7 +78,7 @@ export class ProductRating {
 const imageSchema = SchemaFactory.createForClass(ProductImage);
 const variantSchema = SchemaFactory.createForClass(ProductVariant);
 const attributeSchema = SchemaFactory.createForClass(ProductAttribute);
-const specificationSchema = SchemaFactory.createForClass(ProductSpecification);
+const customizationSchema = SchemaFactory.createForClass(ProductCustomization);
 const seoSchema = SchemaFactory.createForClass(ProductSeo);
 const ratingSchema = SchemaFactory.createForClass(ProductRating);
 
@@ -107,8 +107,8 @@ export class Product {
   @Prop({ type: [variantSchema], default: [] }) variants!: ProductVariant[];
   @Prop({ type: [attributeSchema], default: [] })
   attributes!: ProductAttribute[];
-  @Prop({ type: specificationSchema, default: () => ({}) })
-  specifications!: ProductSpecification;
+  @Prop({ type: customizationSchema, default: () => ({}) })
+  customizations!: ProductCustomization;
   @Prop({ required: true, min: 0 }) pricing!: number;
   @Prop({
     type: MongooseSchema.Types.ObjectId,

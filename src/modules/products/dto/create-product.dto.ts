@@ -69,7 +69,7 @@ export class ProductAttributeDto {
   values!: string[];
 }
 
-export class ProductSpecificationDto {
+export class ProductCustomizationDto {
   @ApiPropertyOptional({ default: false })
   @IsOptional()
   @IsBoolean()
@@ -146,11 +146,11 @@ export class CreateProductDto {
   @ValidateNested({ each: true })
   @Type(() => ProductAttributeDto)
   attributes?: ProductAttributeDto[];
-  @ApiPropertyOptional({ type: ProductSpecificationDto })
+  @ApiPropertyOptional({ type: ProductCustomizationDto })
   @IsOptional()
   @ValidateNested()
-  @Type(() => ProductSpecificationDto)
-  specifications?: ProductSpecificationDto;
+  @Type(() => ProductCustomizationDto)
+  customizations?: ProductCustomizationDto;
   @ApiProperty({ example: 999, minimum: 0 })
   @IsNumber()
   @Min(0)
