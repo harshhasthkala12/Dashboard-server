@@ -16,6 +16,15 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PRODUCT_STATUS } from '../schemas/product.schema';
+import type {
+  Product,
+  ProductAttribute,
+  ProductCustomization,
+  ProductImage,
+  ProductRating,
+  ProductSeo,
+  ProductVariant,
+} from '../contracts/product.contract';
 
 export class ProductImageDto {
   @ApiProperty({
@@ -24,75 +33,92 @@ export class ProductImageDto {
       'https://firebasestorage.googleapis.com/v0/b/example.firebasestorage.app/o/product_images%2FAbC123xyz0%2Fimage1.jpg?alt=media&token=example-token',
   })
   @IsString()
-  url!: string;
+  url!: ProductImage['url'];
   @ApiPropertyOptional({ example: 'Handmade product' })
   @IsOptional()
   @IsString()
-  altText?: string;
+  altText?: ProductImage['altText'];
   @ApiPropertyOptional({ default: 0 })
   @IsOptional()
   @IsInt()
   @Min(0)
-  position?: number;
+  position?: ProductImage['position'];
 }
 
 export class ProductVariantDto {
-  @ApiProperty({ example: 'HHK-000001' }) @IsString() sku!: string;
-  @ApiProperty({ example: 'Standard' }) @IsString() name!: string;
+  @ApiProperty({ example: 'HHK-000001' })
+  @IsString()
+  sku!: ProductVariant['sku'];
+  @ApiProperty({ example: 'Standard' })
+  @IsString()
+  name!: ProductVariant['name'];
   @ApiPropertyOptional({ example: { Size: 'Medium', Color: 'Blue' } })
   @IsOptional()
   @IsObject()
-  attributes?: Record<string, string>;
+  attributes?: ProductVariant['attributes'];
   @ApiPropertyOptional({ example: 999 })
   @IsOptional()
   @IsNumber()
   @Min(0)
-  price?: number;
+  price?: ProductVariant['price'];
   @ApiPropertyOptional({ example: 1299 })
   @IsOptional()
   @IsNumber()
   @Min(0)
-  compareAtPrice?: number;
-  @ApiPropertyOptional() @IsOptional() @IsString() imageUrl?: string;
-  @ApiPropertyOptional() @IsOptional() @IsMongoId() stockReference?: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  imageUrl?: ProductVariant['imageUrl'];
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsMongoId()
+  stockReference?: ProductVariant['stockReference'];
   @ApiPropertyOptional({ default: true })
   @IsOptional()
   @IsBoolean()
-  isActive?: boolean;
+  isActive?: ProductVariant['isActive'];
 }
 
 export class ProductAttributeDto {
-  @ApiProperty({ example: 'Color' }) @IsString() name!: string;
+  @ApiProperty({ example: 'Color' })
+  @IsString()
+  name!: ProductAttribute['name'];
   @ApiProperty({ example: ['Blue', 'Red'] })
   @IsArray()
   @IsString({ each: true })
-  values!: string[];
+  values!: ProductAttribute['values'];
 }
 
 export class ProductCustomizationDto {
   @ApiPropertyOptional({ default: false })
   @IsOptional()
   @IsBoolean()
-  text?: boolean;
+  text?: ProductCustomization['text'];
   @ApiPropertyOptional({ default: false })
   @IsOptional()
   @IsBoolean()
-  images?: boolean;
+  images?: ProductCustomization['images'];
   @ApiPropertyOptional({ default: false })
   @IsOptional()
   @IsBoolean()
-  spotify_link?: boolean;
+  spotifyLink?: ProductCustomization['spotifyLink'];
 }
 
 export class ProductSeoDto {
-  @ApiPropertyOptional() @IsOptional() @IsString() title?: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() description?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() title?: ProductSeo['title'];
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  description?: ProductSeo['description'];
   @ApiPropertyOptional({ type: [String] })
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
-  keywords?: string[];
-  @ApiPropertyOptional() @IsOptional() @IsString() canonicalUrl?: string;
+  keywords?: ProductSeo['keywords'];
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  canonicalUrl?: ProductSeo['canonicalUrl'];
 }
 
 export class ProductRatingDto {
@@ -101,11 +127,11 @@ export class ProductRatingDto {
   @IsNumber()
   @Min(0)
   @Max(5)
-  average?: number;
+  average?: ProductRating['average'];
   @ApiPropertyOptional({ example: { '5': 10, '4': 2 } })
   @IsOptional()
   @IsObject()
-  distribution?: Record<string, number>;
+  distribution?: ProductRating['distribution'];
 }
 
 export class CreateProductDto {
@@ -117,11 +143,21 @@ export class CreateProductDto {
   @IsOptional()
   @IsString()
   @Matches(/^[A-Za-z0-9]{10}$/)
-  productId?: string;
-  @ApiProperty({ example: 'Handmade Photo Frame' }) @IsString() name!: string;
-  @ApiProperty({ example: 'handmade-photo-frame' }) @IsString() slug!: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() shortDescription?: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() longDescription?: string;
+  productId?: Product['productId'];
+  @ApiProperty({ example: 'Handmade Photo Frame' })
+  @IsString()
+  name!: Product['name'];
+  @ApiProperty({ example: 'handmade-photo-frame' })
+  @IsString()
+  slug!: Product['slug'];
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  shortDescription?: Product['shortDescription'];
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  longDescription?: Product['longDescription'];
   @ApiProperty({
     description: 'Existing Category ObjectId',
     example: '507f1f77bcf86cd799439011',
@@ -150,7 +186,7 @@ export class CreateProductDto {
   @IsOptional()
   @ValidateNested()
   @Type(() => ProductCustomizationDto)
-  customizations?: ProductCustomizationDto;
+  customization?: ProductCustomizationDto;
   @ApiProperty({ example: 999, minimum: 0 })
   @IsNumber()
   @Min(0)

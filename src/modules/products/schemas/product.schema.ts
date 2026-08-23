@@ -1,5 +1,14 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
+import type {
+  Product as ProductContract,
+  ProductAttribute,
+  ProductCustomization,
+  ProductImage,
+  ProductRating,
+  ProductSeo,
+  ProductVariant,
+} from '../contracts/product.contract';
 
 export const PRODUCT_STATUS = {
   DRAFT: 'draft',
@@ -19,14 +28,14 @@ export function generateProductId(): string {
 }
 
 @Schema({ _id: false })
-export class ProductImage {
+export class ProductImageSchema implements ProductImage {
   @Prop({ required: true, trim: true }) url!: string;
   @Prop({ trim: true }) altText?: string;
   @Prop({ default: 0, min: 0 }) position!: number;
 }
 
 @Schema({ _id: false })
-export class ProductVariant {
+export class ProductVariantSchema implements ProductVariant {
   @Prop({ required: true, trim: true, uppercase: true }) sku!: string;
   @Prop({ required: true, trim: true }) name!: string;
   @Prop({ type: Map, of: String, default: {} }) attributes!: Record<
@@ -34,7 +43,6 @@ export class ProductVariant {
     string
   >;
   @Prop({ min: 0 }) price?: number;
-  @Prop({ min: 0 }) compareAtPrice?: number;
   @Prop({ trim: true }) imageUrl?: string;
   @Prop({
     type: MongooseSchema.Types.ObjectId,
@@ -46,20 +54,20 @@ export class ProductVariant {
 }
 
 @Schema({ _id: false })
-export class ProductAttribute {
+export class ProductAttributeSchema implements ProductAttribute {
   @Prop({ required: true, trim: true }) name!: string;
   @Prop({ type: [String], required: true, default: [] }) values!: string[];
 }
 
 @Schema({ _id: false })
-export class ProductCustomization {
+export class ProductCustomizationSchema implements ProductCustomization {
   @Prop({ default: false }) text!: boolean;
   @Prop({ default: false }) images!: boolean;
-  @Prop({ default: false }) spotify_link!: boolean;
+  @Prop({ default: false }) spotifyLink!: boolean;
 }
 
 @Schema({ _id: false })
-export class ProductSeo {
+export class ProductSeoSchema implements ProductSeo {
   @Prop({ trim: true, maxlength: 70 }) title?: string;
   @Prop({ trim: true, maxlength: 170 }) description?: string;
   @Prop({ type: [String], default: [] }) keywords!: string[];
@@ -67,7 +75,7 @@ export class ProductSeo {
 }
 
 @Schema({ _id: false })
-export class ProductRating {
+export class ProductRatingSchema implements ProductRating {
   @Prop({ default: 0, min: 0, max: 5 }) average!: number;
   @Prop({ type: Map, of: Number, default: {} }) distribution!: Record<
     string,
@@ -75,15 +83,17 @@ export class ProductRating {
   >;
 }
 
-const imageSchema = SchemaFactory.createForClass(ProductImage);
-const variantSchema = SchemaFactory.createForClass(ProductVariant);
-const attributeSchema = SchemaFactory.createForClass(ProductAttribute);
-const customizationSchema = SchemaFactory.createForClass(ProductCustomization);
-const seoSchema = SchemaFactory.createForClass(ProductSeo);
-const ratingSchema = SchemaFactory.createForClass(ProductRating);
+const imageSchema = SchemaFactory.createForClass(ProductImageSchema);
+const variantSchema = SchemaFactory.createForClass(ProductVariantSchema);
+const attributeSchema = SchemaFactory.createForClass(ProductAttributeSchema);
+const customizationSchema = SchemaFactory.createForClass(
+  ProductCustomizationSchema,
+);
+const seoSchema = SchemaFactory.createForClass(ProductSeoSchema);
+const ratingSchema = SchemaFactory.createForClass(ProductRatingSchema);
 
 @Schema({ timestamps: true, collection: 'products', versionKey: false })
-export class Product {
+export class Product implements ProductContract {
   @Prop({
     required: true,
     unique: true,
@@ -108,7 +118,7 @@ export class Product {
   @Prop({ type: [attributeSchema], default: [] })
   attributes!: ProductAttribute[];
   @Prop({ type: customizationSchema, default: () => ({}) })
-  customizations!: ProductCustomization;
+  customization!: ProductCustomization;
   @Prop({ required: true, min: 0 }) pricing!: number;
   @Prop({
     type: MongooseSchema.Types.ObjectId,
