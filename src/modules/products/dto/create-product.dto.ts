@@ -46,37 +46,40 @@ export class ProductImageDto {
 }
 
 export class ProductVariantDto {
-  @ApiProperty({ example: 'HHK-000001' })
+  @ApiProperty({ example: "HHK-000001" })
   @IsString()
-  sku!: ProductVariant['sku'];
-  @ApiProperty({ example: 'Standard' })
+  sku!: ProductVariant["sku"];
+
+  @ApiProperty({ example: "Standard" })
   @IsString()
-  name!: ProductVariant['name'];
-  @ApiPropertyOptional({ example: { Size: 'Medium', Color: 'Blue' } })
+  name!: ProductVariant["name"];
+
+  @ApiPropertyOptional({ example: { Size: "Medium", Color: "Blue" } })
   @IsOptional()
   @IsObject()
-  attributes?: ProductVariant['attributes'];
+  attributes?: ProductVariant["attributes"];
+
   @ApiPropertyOptional({ example: 999 })
   @IsOptional()
   @IsNumber()
   @Min(0)
-  price?: ProductVariant['price'];
-  @ApiPropertyOptional({ example: 1299 })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  @ApiPropertyOptional()
+  price?: ProductVariant["price"];
+
+  @ApiPropertyOptional({ example: "https://firebasestorage.googleapis.com/..." })
   @IsOptional()
   @IsString()
-  imageUrl?: ProductVariant['imageUrl'];
+  // Optional: @IsUrl()
+  imageUrl?: ProductVariant["imageUrl"];
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsMongoId()
-  stockReference?: ProductVariant['stockReference'];
+  stockReference?: ProductVariant["stockReference"];
+
   @ApiPropertyOptional({ default: true })
   @IsOptional()
   @IsBoolean()
-  isActive?: ProductVariant['isActive'];
+  isActive?: ProductVariant["isActive"];
 }
 
 export class ProductAttributeDto {
