@@ -5,11 +5,14 @@ import {
   Get,
   Param,
   Patch,
+  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiCreatedResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -19,6 +22,7 @@ import {
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminOrderQueryDto } from './dto/admin-order-query.dto';
+import { CreateManualOrderDto } from './dto/create-manual-order.dto';
 import { DeleteOrdersByCustomerDto } from './dto/delete-orders-by-customer.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { OrdersService } from './orders.service';
@@ -30,6 +34,14 @@ import { OrdersService } from './orders.service';
 @Controller('orders')
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
+
+  @Post('manual')
+  @ApiOperation({ summary: 'Create a manual offline order' })
+  @ApiBody({ type: CreateManualOrderDto })
+  @ApiCreatedResponse({ description: 'Created order without private hashes' })
+  createManualOrder(@Body() dto: CreateManualOrderDto) {
+    return this.ordersService.createManualOrder(dto);
+  }
 
   @Get()
   @ApiOperation({ summary: 'List existing orders for the admin dashboard' })

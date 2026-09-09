@@ -2,11 +2,15 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
+import { createHash, randomBytes } from 'node:crypto';
 import { AdminOrderQueryDto, SortOrder } from './dto/admin-order-query.dto';
+import { CreateManualOrderDto } from './dto/create-manual-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
+import { OrderStatus } from './enums/order.enum';
 
 const PRIVATE_ORDER_FIELDS = {
   accessTokenHash: 0,
@@ -16,7 +20,110 @@ const PRIVATE_ORDER_FIELDS = {
 
 @Injectable()
 export class OrdersService {
-  constructor(@InjectConnection() private readonly connection: Connection) {}
+  constructor(@InjectConnection() private readonly connection: Connection) { }
+
+  async createManualOrder(dto: CreateManualOrderDto) {
+    const toPaise = (value: number) => {
+      const paise = Math.round(value * 100);
+      if (!Number.isSafeInteger(paise) || value < 0)
+        throw new BadRequestException('Invalid price');
+      return paise;
+    };
+    const pricing = {
+      ...dto.pricing,
+      discount: dto.pricing.discount ?? 0,
+      shippingFee: dto.pricing.shippingFee ?? 0,
+      currency: 'INR',
+    };
+    let subtotal = 0;
+    for (const item of dto.items) {
+      if (toPaise(item.subtotal) !== item.quantity * toPaise(item.unitPrice))
+        throw new BadRequestException(
+          'Item subtotal must equal quantity × unitPrice',
+        );
+      subtotal += toPaise(item.subtotal);
+    }
+    if (
+      !Number.isSafeInteger(subtotal) ||
+      toPaise(pricing.subtotal) !== subtotal
+    )
+      throw new BadRequestException(
+        'Pricing subtotal must equal item subtotals',
+      );
+    if (
+      toPaise(pricing.grandTotal) !==
+      subtotal - toPaise(pricing.discount) + toPaise(pricing.shippingFee)
+    )
+      throw new BadRequestException(
+        'Grand total must equal subtotal − discount + shippingFee',
+      );
+
+    const collection = this.connection.collection('orders');
+    // The unique index arbitrates races with other admin and website writers.
+    const hash = () =>
+      createHash('sha256').update(randomBytes(32)).digest('hex');
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const now = new Date();
+
+      const date = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+      }).format(now); // "2026-09-08"
+
+      const prefix = `HHK-${date.replace(/-/g, '')}-`; const latest = await collection.findOne(
+        { orderNumber: { $regex: `^${prefix}[0-9]{4}$` } },
+        { sort: { orderNumber: -1 }, projection: { orderNumber: 1 } },
+      );
+      const sequence = latest
+        ? Number(String(latest.orderNumber).slice(-4)) + 1
+        : 1;
+      if (sequence > 9999)
+        throw new ServiceUnavailableException(
+          'Daily order number limit reached',
+        );
+      const order = {
+        orderNumber: `${prefix}${String(sequence).padStart(4, '0')}`,
+        accessTokenHash: hash(),
+        idempotencyKeyHash: hash(),
+        requestFingerprint: hash(),
+        customer: dto.customer,
+        items: dto.items,
+        pricing,
+        shipping: dto.shipping,
+        billing: dto.billing,
+        payment: dto.payment,
+        status: dto.status ?? OrderStatus.PENDING,
+        timeline: [
+          { status: dto.status ?? OrderStatus.PENDING, timestamp: now },
+        ],
+        metadata: { source: 'offline', createdBy: 'admin' },
+        createdAt: now,
+        updatedAt: now,
+      };
+      try {
+        const result = await this.connection
+          .collection('orders')
+          .insertOne(order);
+        return await collection.findOne(
+          { _id: result.insertedId },
+          { projection: PRIVATE_ORDER_FIELDS },
+        );
+      } catch (error) {
+        const mongoError = error as { code?: number; message?: string };
+
+        if (mongoError.code !== 11000) throw error;
+
+        // Retry only if orderNumber collided.
+        if (mongoError.message?.includes('orderNumber')) {
+          continue;
+        }
+
+        throw error;
+      }
+    }
+    throw new ServiceUnavailableException(
+      'Unable to allocate a unique order; retry',
+    );
+  }
 
   async findAll(query: AdminOrderQueryDto) {
     const filter = this.buildFilter(query);
