@@ -37,12 +37,19 @@ export class CreateCategoryDto {
   @IsOptional()
   @IsMongoId()
   parent?: string | null;
-  @ApiPropertyOptional({ type: [String] })
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Direct child category ObjectIds',
+  })
   @IsOptional()
   @IsArray()
   @IsMongoId({ each: true })
-  ancestors?: string[];
-  @ApiPropertyOptional({ default: 0, minimum: 0 })
+  children?: string[];
+  @ApiPropertyOptional({
+    default: 0,
+    minimum: 0,
+    description: 'Frontend-supplied hierarchy level; persisted as provided',
+  })
   @IsOptional()
   @IsInt()
   @Min(0)

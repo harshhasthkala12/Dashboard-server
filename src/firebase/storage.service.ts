@@ -15,6 +15,11 @@ export interface UploadedImage {
   originalname: string;
 }
 
+function getErrorCode(error: unknown): unknown {
+  if (typeof error !== 'object' || error === null) return undefined;
+  return (error as { code?: unknown }).code;
+}
+
 @Injectable()
 export class StorageService {
   constructor(private readonly firebase: FirebaseService) {}
@@ -44,14 +49,41 @@ export class StorageService {
         },
       });
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        (error.code === 409 || error.code === 412)
-      ) {
+      const code = getErrorCode(error);
+      if (code === 409 || code === 412) {
         throw new ConflictException(
           `An image named "${fileName}" already exists for this product`,
+        );
+      }
+      throw error;
+    }
+
+    return {
+      url: await getDownloadURL(storedFile),
+      path: filePath,
+    };
+  }
+
+  async uploadCategoryImage(categoryId: string, file: UploadedImage) {
+    const fileName = this.validateFileName(file.originalname);
+    const filePath = `category_images/${categoryId}/${fileName}`;
+    const downloadToken = randomUUID();
+    const storedFile = this.firebase.bucket.file(filePath);
+
+    try {
+      await storedFile.save(file.buffer, {
+        resumable: false,
+        preconditionOpts: { ifGenerationMatch: 0 },
+        metadata: {
+          contentType: file.mimetype,
+          metadata: { firebaseStorageDownloadTokens: downloadToken },
+        },
+      });
+    } catch (error) {
+      const code = getErrorCode(error);
+      if (code === 409 || code === 412) {
+        throw new ConflictException(
+          `An image named "${fileName}" already exists for this category`,
         );
       }
       throw error;
@@ -76,15 +108,23 @@ export class StorageService {
       await this.firebase.bucket.file(filePath).delete();
       return { message: 'Image deleted successfully', path: filePath };
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === 404
-      ) {
+      if (getErrorCode(error) === 404) {
         throw new NotFoundException('Image not found');
       }
       throw error;
     }
+  }
+
+  private validateFileName(originalName: string) {
+    const fileName = basename(originalName);
+    if (
+      !fileName ||
+      fileName !== originalName ||
+      fileName === '.' ||
+      fileName === '..'
+    ) {
+      throw new BadRequestException('Invalid image filename');
+    }
+    return fileName;
   }
 }

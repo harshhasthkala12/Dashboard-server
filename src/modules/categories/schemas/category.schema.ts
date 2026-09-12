@@ -35,7 +35,7 @@ export class Category {
     ref: Category.name,
     default: [],
   })
-  ancestors!: Types.ObjectId[];
+  children!: Types.ObjectId[];
   @Prop({ default: 0, min: 0 }) level!: number;
   @Prop({ default: true }) isActive!: boolean;
   createdAt!: Date;
@@ -48,10 +48,6 @@ export const CategorySchema = SchemaFactory.createForClass(Category);
 CategorySchema.index(
   { slug: 1 },
   { unique: true, name: 'category_slug_unique' },
-);
-CategorySchema.index(
-  { ancestors: 1, isActive: 1 },
-  { name: 'category_subtree' },
 );
 CategorySchema.index(
   { isActive: 1, level: 1 },
