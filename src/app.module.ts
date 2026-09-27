@@ -10,6 +10,8 @@ import { ProductsModule } from './modules/products/products.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { DiscountModule } from './modules/discount/discount.module';
+import { CustomersModule } from './modules/customers/customers.module';
+import { HampersModule } from './modules/hampers/hampers.module';
 
 @Module({
   imports: [
@@ -31,6 +33,8 @@ import { DiscountModule } from './modules/discount/discount.module';
     CategoriesModule,
     OrdersModule,
     DiscountModule,
+    CustomersModule,
+    HampersModule,
   ],
 
   controllers: [AppController],

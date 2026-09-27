@@ -11,7 +11,9 @@ export enum OrderStatus {
 
 export enum PaymentMethod {
   COD = 'cod',
+  ONLINE = 'online',
   PARTIAL_COD = 'partial_cod',
+  // Retained for existing orders and clients. It is treated as an online payment.
   UPI = 'upi',
 }
 
