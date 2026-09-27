@@ -70,7 +70,7 @@ export class OrdersController {
 
   @Patch(':orderNumber/status')
   @ApiOperation({ summary: 'Update an order or payment status' })
-  @ApiParam({ name: 'orderNumber', example: 'HHK-20260816-0001' })
+  @ApiParam({ name: 'orderNumber', example: 'ORD-20260924-2BBD787DE283' })
   @ApiOkResponse({ description: 'Order status updated' })
   @ApiNotFoundResponse({ description: 'Order not found' })
   updateStatus(
@@ -92,11 +92,11 @@ export class OrdersController {
 
   @Delete(':orderNumber')
   @ApiOperation({ summary: 'Delete one order by order number' })
-  @ApiParam({ name: 'orderNumber', example: 'HHK-20260816-0001' })
+  @ApiParam({ name: 'orderNumber', example: 'ORD-20260924-2BBD787DE283' })
   @ApiOkResponse({
     description: 'Order deleted',
     schema: {
-      example: { deleted: true, orderNumber: 'HHK-20260816-0001' },
+      example: { deleted: true, orderNumber: 'ORD-20260924-2BBD787DE283' },
     },
   })
   @ApiNotFoundResponse({ description: 'Order not found' })

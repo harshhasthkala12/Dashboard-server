@@ -3,6 +3,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMinSize,
   Equals,
+  IsDateString,
   IsArray,
   IsDefined,
   IsEmail,
@@ -15,8 +16,12 @@ import {
   IsOptional,
   IsString,
   Min,
+  Validate,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { DiscountValueConstraint } from '../../discount/dto/discount-validation';
+import { DiscountMode, DiscountType } from '../../discount/enums/discount.enum';
 import { OrderStatus, PaymentMethod, PaymentStatus } from '../enums/order.enum';
 
 export class ManualOrderCustomerDto {
@@ -91,47 +96,95 @@ export class ManualOrderAddressDto {
   landmark?: string;
 }
 
-export class ManualOrderItemDto {
-  @ApiProperty()
-  @IsMongoId()
-  productId: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
+export class ManualOrderVariantSnapshotDto {
+  @ApiProperty({ example: 'HHK-000001' })
   @IsString()
-  variantId?: string;
+  @IsNotEmpty()
+  sku: string;
 
-  @ApiProperty()
+  @ApiProperty({ example: 'Blue / Medium' })
   @IsString()
   @IsNotEmpty()
   name: string;
 
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  slug?: string;
+  @ApiProperty({ minimum: 0, example: 999 })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  price: number;
+
+  @ApiProperty({ type: 'object', additionalProperties: true, default: {} })
+  @IsObject()
+  attributes: Record<string, unknown> = {};
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   imageUrl?: string;
+}
+
+export class ManualOrderItemDto {
+  @ApiPropertyOptional({
+    description:
+      'Deprecated legacy input. Accepted for transition but never stored on new orders.',
+  })
+  @ValidateIf((item: ManualOrderItemDto) => item.variantSnapshot === undefined)
+  @IsMongoId()
+  productId?: string;
+
+  @ApiPropertyOptional({ deprecated: true })
+  @IsOptional()
+  @IsString()
+  variantId?: string;
+
+  @ApiPropertyOptional({ deprecated: true })
+  @ValidateIf((item: ManualOrderItemDto) => item.variantSnapshot === undefined)
+  @IsString()
+  @IsNotEmpty()
+  name?: string;
+
+  @ApiPropertyOptional({ deprecated: true })
+  @IsOptional()
+  @IsString()
+  slug?: string;
+
+  @ApiPropertyOptional({ deprecated: true })
+  @IsOptional()
+  @IsString()
+  imageUrl?: string;
+
+  @ApiPropertyOptional({ type: () => ManualOrderVariantSnapshotDto })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ManualOrderVariantSnapshotDto)
+  variantSnapshot?: ManualOrderVariantSnapshotDto;
 
   @ApiProperty({ minimum: 1 })
   @IsInt()
   @Min(1)
   quantity: number;
 
-  @ApiProperty({ minimum: 0 })
+  @ApiPropertyOptional({
+    minimum: 0,
+    deprecated: true,
+    description:
+      'Deprecated legacy input. Use variantSnapshot.price for new requests.',
+  })
+  @ValidateIf((item: ManualOrderItemDto) => item.variantSnapshot === undefined)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
-  unitPrice: number;
+  unitPrice?: number;
 
   @ApiProperty({ minimum: 0 })
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   subtotal: number;
 
-  @ApiPropertyOptional({ type: 'object', additionalProperties: true })
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: true,
+    deprecated: true,
+  })
   @IsOptional()
   @IsObject()
   attributes?: Record<string, unknown>;
@@ -172,10 +225,59 @@ export class ManualOrderPaymentDto {
   @IsEnum(PaymentStatus)
   status: PaymentStatus;
 
+  @ApiPropertyOptional({ minimum: 0 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  onlineAmount?: number;
+
+  @ApiPropertyOptional({ minimum: 0 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  codAmount?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  merchantOrderId?: string;
+
+  @ApiPropertyOptional({ format: 'date-time' })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  paidAt?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   transactionId?: string;
+}
+
+export class ManualOrderAppliedDiscountDto {
+  @ApiProperty({ example: 'DISC-0001' })
+  @IsString()
+  @IsNotEmpty()
+  discountId: string;
+
+  @ApiProperty({ example: 'Diwali Offer' })
+  @IsString()
+  @IsNotEmpty()
+  title: string;
+
+  @ApiProperty({ enum: DiscountMode })
+  @IsEnum(DiscountMode)
+  discountMode: DiscountMode;
+
+  @ApiProperty({ enum: DiscountType })
+  @IsEnum(DiscountType)
+  discountType: DiscountType;
+
+  @ApiProperty({ minimum: 1 })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(1)
+  @Validate(DiscountValueConstraint)
+  value: number;
 }
 
 export class CreateManualOrderDto {
@@ -199,6 +301,13 @@ export class CreateManualOrderDto {
   @ValidateNested()
   @Type(() => ManualOrderPricingDto)
   pricing: ManualOrderPricingDto;
+
+  @ApiPropertyOptional({ type: ManualOrderAppliedDiscountDto })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ManualOrderAppliedDiscountDto)
+  appliedDiscount?: ManualOrderAppliedDiscountDto;
 
   @ApiProperty({ type: ManualOrderAddressDto })
   @IsDefined()

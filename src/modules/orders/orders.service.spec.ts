@@ -182,6 +182,44 @@ describe('OrdersService', () => {
     );
   });
 
+  it('normalizes legacy items and payment amounts on reads', async () => {
+    findOne.mockResolvedValueOnce({
+      orderNumber: 'HHK-20260908-0001',
+      items: [
+        {
+          productId: '507f1f77bcf86cd799439011',
+          variantId: 'LEGACY-SKU',
+          name: 'Legacy Vase',
+          unitPrice: 100,
+          quantity: 2,
+          subtotal: 200,
+          attributes: { size: 'M' },
+        },
+      ],
+      pricing: { grandTotal: 200 },
+      payment: { method: PaymentMethod.COD, status: PaymentStatus.PENDING },
+    });
+    await expect(service.findOne('HHK-20260908-0001')).resolves.toMatchObject({
+      items: [
+        {
+          variantSnapshot: {
+            sku: 'LEGACY-SKU',
+            name: 'Legacy Vase',
+            price: 100,
+            attributes: { size: 'M' },
+          },
+          quantity: 2,
+          subtotal: 200,
+        },
+      ],
+      payment: {
+        onlineAmount: 0,
+        codAmount: 200,
+        merchantOrderId: 'HHK-20260908-0001',
+      },
+    });
+  });
+
   it('counts orders without fetching them', async () => {
     countDocuments.mockResolvedValueOnce(150);
     await expect(service.count()).resolves.toEqual({ count: 150 });
@@ -189,24 +227,60 @@ describe('OrdersService', () => {
     expect(find).not.toHaveBeenCalled();
   });
 
-  it.each([
-    [{ status: OrderStatus.CONFIRMED }, { status: OrderStatus.CONFIRMED }],
-    [
-      { paymentStatus: PaymentStatus.PAID },
-      { 'payment.status': PaymentStatus.PAID },
-    ],
-    [
-      { status: OrderStatus.SHIPPED, paymentStatus: PaymentStatus.PAID },
-      { status: OrderStatus.SHIPPED, 'payment.status': PaymentStatus.PAID },
-    ],
-  ])('updates only supplied status fields', async (dto, expectedUpdates) => {
+  it('atomically updates status, timeline, and updatedAt', async () => {
     findOneAndUpdate.mockResolvedValueOnce({ orderNumber: 'ORD-1' });
-    await service.updateStatus('ORD-1', dto);
-    expect(findOneAndUpdate).toHaveBeenCalledWith(
-      { orderNumber: 'ORD-1' },
-      { $set: expectedUpdates },
-      expect.objectContaining({ returnDocument: 'after' }),
-    );
+    await service.updateStatus('ORD-1', { status: OrderStatus.CONFIRMED });
+    const call: unknown = findOneAndUpdate.mock.calls[0];
+    const [filter, pipeline, options] = call as [
+      Record<string, unknown>,
+      Array<{ $set: Record<string, unknown> }>,
+      Record<string, unknown>,
+    ];
+    expect(filter).toEqual({ orderNumber: 'ORD-1' });
+    expect(pipeline[0].$set.status).toBe(OrderStatus.CONFIRMED);
+    expect(pipeline[0].$set.updatedAt).toBeInstanceOf(Date);
+    expect(pipeline[0].$set.timeline).toHaveProperty('$cond');
+    expect(options).toEqual({
+      returnDocument: 'after',
+      projection: {
+        accessTokenHash: 0,
+        idempotencyKeyHash: 0,
+        requestFingerprint: 0,
+      },
+    });
+  });
+
+  it('does not touch timeline for payment-only updates and preserves paidAt', async () => {
+    findOneAndUpdate.mockResolvedValueOnce({ orderNumber: 'ORD-1' });
+    await service.updateStatus('ORD-1', {
+      paymentStatus: PaymentStatus.PAID,
+    });
+    const call: unknown = findOneAndUpdate.mock.calls[0];
+    const pipeline = (call as [unknown, unknown])[1] as Array<{
+      $set: Record<string, unknown>;
+    }>;
+    expect(pipeline[0].$set['payment.status']).toBe(PaymentStatus.PAID);
+    expect(pipeline[0].$set.updatedAt).toBeInstanceOf(Date);
+    expect(pipeline[0].$set['payment.paidAt']).toEqual({
+      $ifNull: ['$payment.paidAt', pipeline[0].$set.updatedAt],
+    });
+    expect(pipeline[0].$set).not.toHaveProperty('timeline');
+    expect(pipeline[0].$set).not.toHaveProperty('payment.transactionId');
+  });
+
+  it('preserves payment metadata when marking a payment refunded', async () => {
+    findOneAndUpdate.mockResolvedValueOnce({ orderNumber: 'ORD-1' });
+    await service.updateStatus('ORD-1', {
+      paymentStatus: PaymentStatus.REFUNDED,
+    });
+    const call: unknown = findOneAndUpdate.mock.calls[0];
+    const pipeline = (call as [unknown, unknown])[1] as Array<{
+      $set: Record<string, unknown>;
+    }>;
+    expect(pipeline[0].$set['payment.status']).toBe(PaymentStatus.REFUNDED);
+    expect(pipeline[0].$set.updatedAt).toBeInstanceOf(Date);
+    expect(pipeline[0].$set).not.toHaveProperty('payment.paidAt');
+    expect(pipeline[0].$set).not.toHaveProperty('payment.transactionId');
   });
 
   it('rejects an empty status update', async () => {
