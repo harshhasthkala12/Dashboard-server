@@ -20,6 +20,7 @@ async function bootstrap() {
   const allowedOrigins = [
     'http://localhost:3001',
     'https://harshhasthkala-dashboard.vercel.app',
+    'https://dashboard.harshhasthkala.com',
   ];
 
   app.enableCors({
