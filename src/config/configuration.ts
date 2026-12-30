@@ -12,6 +12,7 @@ export default () => ({
 
   auth: {
     issuerSecret: process.env.AUTH_ISSUER_SECRET,
+    otpHmacSecret: process.env.OTP_HMAC_SECRET,
   },
 
   firebase: {

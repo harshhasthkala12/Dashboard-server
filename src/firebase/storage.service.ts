@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { basename } from 'path';
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { getDownloadURL } from 'firebase-admin/storage';
 import { FirebaseService } from './firebase.service';
 
@@ -93,6 +93,22 @@ export class StorageService {
       url: await getDownloadURL(storedFile),
       path: filePath,
     };
+  }
+
+  async uploadReviewImage(uid: string, file: UploadedImage) {
+    const fileName = this.validateFileName(file.originalname);
+    const owner = createHash('sha256').update(uid).digest('hex');
+    const filePath = `review_images/${owner}/${randomUUID()}/${fileName}`;
+    const storedFile = this.firebase.bucket.file(filePath);
+    await storedFile.save(file.buffer, {
+      resumable: false,
+      preconditionOpts: { ifGenerationMatch: 0 },
+      metadata: {
+        contentType: file.mimetype,
+        metadata: { firebaseStorageDownloadTokens: randomUUID() },
+      },
+    });
+    return { url: await getDownloadURL(storedFile), path: filePath };
   }
 
   async deleteImage(filePath: string) {

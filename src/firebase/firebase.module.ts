@@ -4,6 +4,6 @@ import { StorageService } from './storage.service';
 
 @Module({
   providers: [FirebaseService, StorageService],
-  exports: [StorageService],
+  exports: [StorageService, FirebaseService],
 })
 export class FirebaseModule {}

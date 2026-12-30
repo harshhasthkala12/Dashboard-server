@@ -13,6 +13,7 @@ import { DiscountModule } from './modules/discount/discount.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { HampersModule } from './modules/hampers/hampers.module';
 import { BlogsModule } from './modules/blogs/blogs.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { BlogsModule } from './modules/blogs/blogs.module';
     CustomersModule,
     HampersModule,
     BlogsModule,
+    ReviewsModule,
   ],
 
   controllers: [AppController],

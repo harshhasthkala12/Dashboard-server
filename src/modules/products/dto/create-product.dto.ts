@@ -11,7 +11,6 @@ import {
   IsOptional,
   IsString,
   Matches,
-  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -21,7 +20,6 @@ import type {
   ProductAttribute,
   ProductCustomization,
   ProductImage,
-  ProductRating,
   ProductSeo,
   ProductVariant,
 } from '../contracts/product.contract';
@@ -46,40 +44,42 @@ export class ProductImageDto {
 }
 
 export class ProductVariantDto {
-  @ApiProperty({ example: "HHK-000001" })
+  @ApiProperty({ example: 'HHK-000001' })
   @IsString()
-  sku!: ProductVariant["sku"];
+  sku!: ProductVariant['sku'];
 
-  @ApiProperty({ example: "Standard" })
+  @ApiProperty({ example: 'Standard' })
   @IsString()
-  name!: ProductVariant["name"];
+  name!: ProductVariant['name'];
 
-  @ApiPropertyOptional({ example: { Size: "Medium", Color: "Blue" } })
+  @ApiPropertyOptional({ example: { Size: 'Medium', Color: 'Blue' } })
   @IsOptional()
   @IsObject()
-  attributes?: ProductVariant["attributes"];
+  attributes?: ProductVariant['attributes'];
 
   @ApiPropertyOptional({ example: 999 })
   @IsOptional()
   @IsNumber()
   @Min(0)
-  price?: ProductVariant["price"];
+  price?: ProductVariant['price'];
 
-  @ApiPropertyOptional({ example: "https://firebasestorage.googleapis.com/..." })
+  @ApiPropertyOptional({
+    example: 'https://firebasestorage.googleapis.com/...',
+  })
   @IsOptional()
   @IsString()
   // Optional: @IsUrl()
-  imageUrl?: ProductVariant["imageUrl"];
+  imageUrl?: ProductVariant['imageUrl'];
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsMongoId()
-  stockReference?: ProductVariant["stockReference"];
+  stockReference?: ProductVariant['stockReference'];
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()
   @IsBoolean()
-  isActive?: ProductVariant["isActive"];
+  isActive?: ProductVariant['isActive'];
 }
 
 export class ProductAttributeDto {
@@ -122,19 +122,6 @@ export class ProductSeoDto {
   @IsOptional()
   @IsString()
   canonicalUrl?: ProductSeo['canonicalUrl'];
-}
-
-export class ProductRatingDto {
-  @ApiPropertyOptional({ minimum: 0, maximum: 5 })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  @Max(5)
-  average?: ProductRating['average'];
-  @ApiPropertyOptional({ example: { '5': 10, '4': 2 } })
-  @IsOptional()
-  @IsObject()
-  distribution?: ProductRating['distribution'];
 }
 
 export class CreateProductDto {
@@ -209,16 +196,6 @@ export class CreateProductDto {
   @IsArray()
   @IsString({ each: true })
   tags?: string[];
-  @ApiPropertyOptional({ type: ProductRatingDto })
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => ProductRatingDto)
-  ratings?: ProductRatingDto;
-  @ApiPropertyOptional({ default: 0 })
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  reviewCount?: number;
   @ApiPropertyOptional({ default: true })
   @IsOptional()
   @IsBoolean()

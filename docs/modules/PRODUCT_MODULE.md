@@ -250,8 +250,8 @@ export interface Product {
   pricing: number;
   seo: ProductSeo;
   tags: string[];
-  ratings: ProductRating;
-  reviewCount: number;
+  review_id: string[];
+  rating: number;
   isAvailable: boolean;
   isFeatured: boolean;
   createdAt: string;
@@ -275,8 +275,8 @@ export interface Product {
 | <code>pricing</code> | <code>number</code> | Base/fallback price and backend list price-filter field. Frontend presentation assumes INR; Product itself has no currency field. |
 | <code>seo</code> | <code>ProductSeo</code> | Detail metadata source. |
 | <code>tags</code> | <code>string[]</code> | Detail chips, metadata fallback, text search, and related-product matching. |
-| <code>ratings</code> | <code>ProductRating</code> | Average is displayed/sorted/filtered; distribution is retained but not rendered. |
-| <code>reviewCount</code> | <code>number</code> | Rating context and rating-sort tiebreaker. |
+| <code>review_id</code> | <code>string[]</code> | Review references. Fetch paginated review details from the reviews endpoint. |
+| <code>rating</code> | <code>number</code> | Average of all reviews, rounded to one decimal. |
 | <code>isAvailable</code> | <code>boolean</code> | Product purchase gate and availability filter/badge. It is not a stock count. |
 | <code>isFeatured</code> | <code>boolean</code> | Curated endpoint criterion; the list API has no featured filter. |
 | <code>createdAt</code>, <code>updatedAt</code> | ISO date strings | New-arrival/newest ordering and future display/audit use. |
@@ -334,8 +334,8 @@ The public projection deliberately omits Product <code>status</code>, Product <c
     "canonicalUrl": "https://example.com/products/handmade-memory-frame"
   },
   "tags": ["anniversary", "personalized"],
-  "ratings": { "average": 4.8, "distribution": { "5": 42, "4": 6 } },
-  "reviewCount": 48,
+  "review_id": ["507f1f77bcf86cd799439012"],
+  "rating": 4.8,
   "isAvailable": true,
   "isFeatured": true,
   "createdAt": "2026-08-23T12:00:00.000Z",
@@ -414,7 +414,7 @@ Every Product response declares <code>Cache-Control: public, max-age=60, s-maxag
 | <code>search</code> | string, max 100 | Mongo <code>$text</code> search over name, public ID, descriptions, tags, and Variant SKU. |
 | <code>category</code> | Mongo ObjectId | Exact category in <code>/products</code>; category endpoint internally supplies root plus all active descendants. |
 | <code>minPrice</code>, <code>maxPrice</code> | nonnegative number | Inclusive range over base <code>pricing</code>. <code>maxPrice</code> must be at least <code>minPrice</code>. |
-| <code>rating</code> | number 0–5 | Requires <code>ratings.average >= rating</code>. UI offers 1+, 2+, 3+, and 4+. |
+| <code>rating</code> | number 0–5 | The storefront should filter using the Product scalar <code>rating</code> field. UI offers 1+, 2+, 3+, and 4+. |
 | <code>available</code> | literal <code>true</code> or <code>false</code> | Exact <code>isAvailable</code> match. UI only sends <code>true</code>; false means no filter. |
 | <code>sort</code> | <code>newest</code> default, <code>price_asc</code>, <code>price_desc</code>, <code>rating</code> | Newest uses <code>createdAt desc</code>; a text search with newest uses text relevance; rating uses average then review count descending. |
 

@@ -5,7 +5,6 @@ import type {
   ProductAttribute,
   ProductCustomization,
   ProductImage,
-  ProductRating,
   ProductSeo,
   ProductVariant,
 } from '../contracts/product.contract';
@@ -74,15 +73,6 @@ export class ProductSeoSchema implements ProductSeo {
   @Prop({ trim: true }) canonicalUrl?: string;
 }
 
-@Schema({ _id: false })
-export class ProductRatingSchema implements ProductRating {
-  @Prop({ default: 0, min: 0, max: 5 }) average!: number;
-  @Prop({ type: Map, of: Number, default: {} }) distribution!: Record<
-    string,
-    number
-  >;
-}
-
 const imageSchema = SchemaFactory.createForClass(ProductImageSchema);
 const variantSchema = SchemaFactory.createForClass(ProductVariantSchema);
 const attributeSchema = SchemaFactory.createForClass(ProductAttributeSchema);
@@ -90,7 +80,6 @@ const customizationSchema = SchemaFactory.createForClass(
   ProductCustomizationSchema,
 );
 const seoSchema = SchemaFactory.createForClass(ProductSeoSchema);
-const ratingSchema = SchemaFactory.createForClass(ProductRatingSchema);
 
 @Schema({ timestamps: true, collection: 'products', versionKey: false })
 export class Product implements ProductContract {
@@ -135,8 +124,9 @@ export class Product implements ProductContract {
   })
   status!: string;
   @Prop({ type: [String], default: [] }) tags!: string[];
-  @Prop({ type: ratingSchema, default: () => ({}) }) ratings!: ProductRating;
-  @Prop({ default: 0, min: 0 }) reviewCount!: number;
+  @Prop({ type: [MongooseSchema.Types.ObjectId], ref: 'Review', default: [] })
+  review_id!: Types.ObjectId[];
+  @Prop({ default: 0, min: 0, max: 5 }) rating!: number;
   @Prop({ default: true }) isAvailable!: boolean;
   @Prop({ default: false }) isFeatured!: boolean;
   createdAt!: Date;

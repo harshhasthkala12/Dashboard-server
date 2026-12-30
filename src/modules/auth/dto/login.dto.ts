@@ -1,5 +1,5 @@
 import { Transform, TransformFnParams } from 'class-transformer';
-import { IsEmail } from 'class-validator';
+import { IsEmail, IsUUID, Matches } from 'class-validator';
 
 export class LoginDto {
   @Transform(({ value }: TransformFnParams): unknown => {
@@ -8,4 +8,10 @@ export class LoginDto {
   })
   @IsEmail()
   email!: string;
+
+  @IsUUID()
+  challengeId!: string;
+
+  @Matches(/^\d{6}$/)
+  otp!: string;
 }

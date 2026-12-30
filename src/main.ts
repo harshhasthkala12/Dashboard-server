@@ -1,11 +1,11 @@
-import { ValidationPipe } from '@nestjs/common';
+import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<INestApplication>(AppModule);
 
   app.use(cookieParser());
 
@@ -21,10 +21,17 @@ async function bootstrap() {
     'http://localhost:3001',
     'https://harshhasthkala-dashboard.vercel.app',
     'https://dashboard.harshhasthkala.com',
+    ...(process.env.CUSTOMER_APP_ORIGINS ?? '')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
   ];
 
   app.enableCors({
-    origin: (origin, callback) => {
+    origin: (
+      origin: string | undefined,
+      callback: (error: Error | null, allow?: boolean) => void,
+    ) => {
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
@@ -41,10 +48,7 @@ async function bootstrap() {
     .addBearerAuth()
     .build();
 
-  const swaggerDocument = SwaggerModule.createDocument(
-    app,
-    swaggerConfig,
-  );
+  const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
 
   SwaggerModule.setup('api/docs', app, swaggerDocument);
 
@@ -55,4 +59,4 @@ async function bootstrap() {
   console.log(`🚀 Admin Backend running on port ${port}`);
 }
 
-bootstrap();
+void bootstrap();
