@@ -34,6 +34,14 @@ export class CreateReviewDto {
   @IsMongoId()
   product_id!: string;
 
+  @ApiPropertyOptional({ description: 'Required for guest reviews' })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @Matches(/\S/)
+  @MaxLength(200)
+  customer_name?: string;
+
   @ApiProperty({ minimum: 1, maximum: 5 })
   @IsInt()
   @Min(1)
@@ -54,6 +62,13 @@ export class CreateReviewDto {
   @ValidateNested({ each: true })
   @Type(() => ReviewImageDto)
   images?: ReviewImageDto[];
+}
+
+export class AdminCreateReviewDto extends CreateReviewDto {
+  @ApiPropertyOptional({ description: 'Optional Customer association' })
+  @IsOptional()
+  @IsMongoId()
+  customer_id?: string;
 }
 
 export class EditReviewDto {
@@ -99,4 +114,17 @@ export class ReviewQueryDto {
   @IsOptional()
   @IsIn(['newest', 'highest'])
   sort?: 'newest' | 'highest';
+}
+
+export class AdminReviewQueryDto extends ReviewQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsMongoId()
+  product_id?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  customer_name?: string;
 }

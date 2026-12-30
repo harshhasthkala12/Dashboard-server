@@ -22,7 +22,7 @@ export class Customer {
   orders!: Types.ObjectId[];
 
   @Prop({ type: [MongooseSchema.Types.ObjectId], ref: 'Review', default: [] })
-  review_id!: Types.ObjectId[];
+  reviews!: Types.ObjectId[];
 
   @Prop({ default: 0, min: 0, max: 5 })
   rating!: number;

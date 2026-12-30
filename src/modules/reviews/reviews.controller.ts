@@ -4,6 +4,8 @@ import {
   Controller,
   Delete,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Get,
   Param,
   Post,
@@ -23,16 +25,22 @@ import {
 } from '../../firebase/storage.service';
 import {
   CreateReviewDto,
+  AdminCreateReviewDto,
+  AdminReviewQueryDto,
   EditReviewDto,
   ReviewQueryDto,
 } from './dto/review.dto';
-import { ReviewAuthGuard } from './review-auth.guard';
+import { OptionalReviewAuthGuard, ReviewAuthGuard } from './review-auth.guard';
 import type { ReviewRequest } from './review-auth.guard';
 import { ReviewsService } from './reviews.service';
 
 @ApiTags('reviews')
 @Controller('reviews')
 export class ReviewsController {
+  private readonly guestAttempts = new Map<
+    string,
+    { count: number; reset: number }
+  >();
   constructor(
     private readonly reviews: ReviewsService,
     private readonly storage: StorageService,
@@ -65,27 +73,46 @@ export class ReviewsController {
     @UploadedFiles() files: UploadedImage[],
     @Req() request: ReviewRequest,
   ) {
-    if (request.reviewActor.kind !== 'customer' || !request.reviewActor.uid)
-      throw new ForbiddenException('Customer authentication required');
+    const owner =
+      request.reviewActor.kind === 'admin'
+        ? request.reviewActor.email
+        : request.reviewActor.uid;
+    if (!owner) throw new ForbiddenException('Authentication required');
     if (!files?.length)
       throw new BadRequestException('At least one valid image is required');
     return {
       images: await Promise.all(
-        files.map((file) =>
-          this.storage.uploadReviewImage(request.reviewActor.uid!, file),
-        ),
+        files.map((file) => this.storage.uploadReviewImage(owner, file)),
       ),
     };
   }
 
   @Post()
+  @UseGuards(OptionalReviewAuthGuard)
+  @ApiOperation({ summary: 'Create a guest or Firebase customer review' })
+  create(@Body() dto: CreateReviewDto, @Req() request: ReviewRequest) {
+    if (!request.reviewActor) this.limitGuest(request.ip ?? 'unknown');
+    return this.reviews.create(dto, request.reviewActor);
+  }
+
+  @Post('admin')
   @UseGuards(ReviewAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({
-    summary: 'Create a review with a Firebase customer ID token',
-  })
-  create(@Body() dto: CreateReviewDto, @Req() request: ReviewRequest) {
-    return this.reviews.create(dto, request.reviewActor);
+  adminCreate(
+    @Body() dto: AdminCreateReviewDto,
+    @Req() request: ReviewRequest,
+  ) {
+    return this.reviews.adminCreate(dto, request.reviewActor);
+  }
+
+  @Get('admin')
+  @UseGuards(ReviewAuthGuard)
+  @ApiBearerAuth()
+  adminList(
+    @Query() query: AdminReviewQueryDto,
+    @Req() request: ReviewRequest,
+  ) {
+    return this.reviews.adminReviews(query, request.reviewActor);
   }
 
   @Get('product/:productId')
@@ -118,9 +145,7 @@ export class ReviewsController {
   @Put(':reviewId')
   @UseGuards(ReviewAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({
-    summary: 'Update your review with a Firebase customer ID token',
-  })
+  @ApiOperation({ summary: 'Update your review or update as an administrator' })
   update(
     @Param('reviewId') id: string,
     @Body() dto: EditReviewDto,
@@ -137,5 +162,21 @@ export class ReviewsController {
   })
   remove(@Param('reviewId') id: string, @Req() request: ReviewRequest) {
     return this.reviews.remove(id, request.reviewActor);
+  }
+
+  private limitGuest(ip: string) {
+    const now = Date.now();
+    const attempt = this.guestAttempts.get(ip);
+    const current =
+      attempt && attempt.reset > now
+        ? attempt
+        : { count: 0, reset: now + 60 * 60_000 };
+    if (current.count >= 5)
+      throw new HttpException(
+        'Too many guest reviews. Try again later.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    current.count += 1;
+    this.guestAttempts.set(ip, current);
   }
 }

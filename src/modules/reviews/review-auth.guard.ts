@@ -12,6 +12,7 @@ import { FirebaseService } from '../../firebase/firebase.service';
 export interface ReviewActor {
   kind: 'customer' | 'admin';
   uid?: string;
+  email?: string;
 }
 
 export interface ReviewRequest extends Request {
@@ -36,9 +37,14 @@ export class ReviewAuthGuard implements CanActivate {
       request.reviewActor = { kind: 'customer', uid };
       return true;
     } catch {
-      // The existing dashboard JWT is accepted only for administrator deletion.
+      // A dashboard JWT is considered only on administrator-capable routes.
     }
-    if (request.method === 'DELETE') {
+    if (
+      request.method === 'DELETE' ||
+      request.method === 'PUT' ||
+      request.url?.startsWith('/reviews/admin') ||
+      request.url?.startsWith('/reviews/images')
+    ) {
       try {
         const payload = await this.jwt.verifyAsync<{
           sub: string;
@@ -47,7 +53,7 @@ export class ReviewAuthGuard implements CanActivate {
           secret: this.config.getOrThrow<string>('jwt.secret'),
         });
         if (payload.sub && payload.sub === payload.email) {
-          request.reviewActor = { kind: 'admin' };
+          request.reviewActor = { kind: 'admin', email: payload.email };
           return true;
         }
       } catch {
@@ -55,5 +61,27 @@ export class ReviewAuthGuard implements CanActivate {
       }
     }
     throw new UnauthorizedException('Invalid customer or administrator token');
+  }
+}
+
+@Injectable()
+export class OptionalReviewAuthGuard implements CanActivate {
+  constructor(private readonly firebase: FirebaseService) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest<ReviewRequest>();
+    const authorization = request.headers.authorization;
+    if (!authorization) return true;
+    const match = /^Bearer (\S+)$/i.exec(authorization);
+    if (!match) throw new UnauthorizedException('Invalid bearer token');
+    try {
+      request.reviewActor = {
+        kind: 'customer',
+        uid: await this.firebase.verifyCustomerToken(match[1]),
+      };
+      return true;
+    } catch {
+      throw new UnauthorizedException('Invalid customer token');
+    }
   }
 }

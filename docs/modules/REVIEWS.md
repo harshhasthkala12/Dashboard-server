@@ -1,80 +1,29 @@
-# Product reviews API
+# Reviews
 
-The `reviews` collection stores one review per Product and Customer pair. Each review has ObjectId references `product_id` and `customer_id`, an integer `rating` from 1 to 5, a required `comment`, optional `images` (`{url, altText?}`), and `createdAt` and `updatedAt` timestamps. The unique compound index prevents duplicate submissions. Product and Customer indexes support pagination and rating queries.
+`reviews` documents contain `product_id`, a required trimmed `customer_name` (1–200 characters), integer `rating` (1–5), required `comment` (1–5000 characters), optional `images` (`{ url, altText? }`), and timestamps. A review never stores a Customer reference. Products store `review_id: ObjectId[]` and scalar `rating`; Customers store `reviews: ObjectId[]` and scalar `rating`. Product ratings average every review for the product. Customer ratings average only the reviews referenced by `Customer.reviews`. Both averages use one decimal place and become `0` when empty.
 
-Products and Customers have `review_id: ObjectId[]` and `rating: number`, both defaulting to `[]` and `0`. Review writes update both reference arrays and calculate each average from all review documents in the same MongoDB transaction. Averages are rounded to one decimal; no reviews gives `0`.
-
-All IDs below are MongoDB ObjectIds. Customer writes require `Authorization: Bearer <Firebase ID token>`. The Firebase UID is resolved to the existing Customer record; clients cannot supply `customer_id`. Administrator deletion accepts the existing dashboard JWT. Public reads require no token. Private Customer fields are never populated into public review responses.
+All write operations that affect multiple documents run in a MongoDB transaction. The deployment requires a replica set or another MongoDB topology that supports transactions. The `reviews` collection retains `autoCreate: false` and `autoIndex: false`.
 
 ## Endpoints
 
-| Method | Path | Authorization | Body or query |
+| Method | Path | Access | Request |
 | --- | --- | --- | --- |
-| POST | `/reviews` | Customer | `{ "product_id": "507f1f77bcf86cd799439011", "rating": 5, "comment": "Well made", "images": [{ "url": "https://example.com/photo.jpg" }] }` |
-| POST | `/reviews/images` | Customer | Multipart `images` files, up to 5 images and 10 MB each; JPG, PNG, GIF, WEBP |
-| GET | `/reviews/product/:productId` | Public | `?page=1&limit=20&sort=newest` or `sort=highest` |
+| POST | `/reviews` | Public guest or Firebase customer | `product_id`, `rating`, `comment`, optional `images`; guests also supply `customer_name` |
+| POST | `/reviews/admin` | Dashboard administrator JWT | Same fields, with optional `customer_id` association input |
+| GET | `/reviews/admin` | Dashboard administrator JWT | `page`, `limit`, optional `product_id`, `customer_name` search |
+| GET | `/reviews/product/:productId` | Public | `page`, `limit`, `sort=newest\|highest` |
+| GET | `/reviews/customer/:customerId` | Matching Firebase customer | `page`, `limit` |
 | GET | `/reviews/:reviewId` | Public | None |
-| PUT | `/reviews/:reviewId` | Review owner | Any of `rating`, `comment`, `images`; product and customer cannot change |
-| DELETE | `/reviews/:reviewId` | Review owner or admin | None |
-| GET | `/reviews/customer/:customerId` | Same customer | `?page=1&limit=20` |
+| PUT | `/reviews/:reviewId` | Linked review owner or dashboard administrator | Optional `rating`, `comment`, `images` |
+| DELETE | `/reviews/:reviewId` | Linked review owner or dashboard administrator | None |
+| POST | `/reviews/images` | Firebase customer or dashboard administrator | Multipart `images`, up to five JPG, PNG, GIF, or WEBP files of 10 MB each |
 
-`POST /reviews` and `PUT /reviews/:reviewId` return the review:
+The admin create request may use `customer_id` to link a review to an existing Customer. The Customer's current name is captured in the review, and the new ID is added to `Customer.reviews`. If omitted, the review is unlinked. A Firebase customer submission resolves `firebaseUid` from the verified token and captures the Customer's current name. A public guest submission requires `customer_name` and does not create or update a Customer. Guest POST requests are limited to five per IP per hour per server process. The dashboard JWT is never accepted as a customer identity.
 
-```json
-{
-  "_id": "507f1f77bcf86cd799439013",
-  "product_id": "507f1f77bcf86cd799439011",
-  "customer_id": "507f1f77bcf86cd799439012",
-  "rating": 5,
-  "comment": "Well made",
-  "images": [],
-  "createdAt": "2026-12-30T10:00:00.000Z",
-  "updatedAt": "2026-12-30T10:00:00.000Z"
-}
-```
+Creation and update responses return a review with `_id`, `product_id`, `customer_name`, `rating`, `comment`, `images`, `createdAt`, and `updatedAt`. Listing responses use `{ "reviews": [...], "total": number, "pagination": { "page": number, "limit": number, "total": number, "totalPages": number } }`. The admin and customer listings populate `product_id` with `_id`, `productId`, `name`, and `slug`. Product listings return `product_id` as an ID and include `customer_name` directly. Delete returns `{ "deleted": true, "reviewId": "..." }`. Image upload returns `{ "images": [{ "url": "https://...", "path": "review_images/..." }] }`.
 
-`POST /reviews/images` returns `{ "images": [{ "url": "https://...", "path": "review_images/..." }] }`. Use each returned URL in the review `images` array. Image upload is separate from review creation; unused uploaded files require manual storage cleanup. `GET /reviews/product/:productId` and the private customer listing return:
+## Manual database migration
 
-```json
-{
-  "reviews": [{
-    "_id": "507f1f77bcf86cd799439013",
-    "product_id": "507f1f77bcf86cd799439011",
-    "customer_id": { "_id": "507f1f77bcf86cd799439012", "name": "Asha" },
-    "rating": 5,
-    "comment": "Well made",
-    "images": [],
-    "createdAt": "2026-12-30T10:00:00.000Z",
-    "updatedAt": "2026-12-30T10:00:00.000Z"
-  }],
-  "total": 1,
-  "pagination": { "page": 1, "limit": 20, "total": 1, "totalPages": 1 }
-}
-```
+Before deploying writes, back up the database. Drop the old unique `{ product_id: 1, customer_id: 1 }` index and the old `{ customer_id: 1, createdAt: -1 }` index from `reviews`. Create the collection if it does not exist, then create `{ product_id: 1, createdAt: -1 }` and `{ product_id: 1, rating: -1 }` indexes. The application does not create these indexes automatically.
 
-`GET /reviews/:reviewId` returns one review with `customer_id: {_id, name}` and `product_id: {_id, productId, name, slug}`. The private customer listing populates only the product summary and leaves `customer_id` as an ID. `DELETE` returns `{ "deleted": true, "reviewId": "507f1f77bcf86cd799439013" }`.
-
-For `PUT /reviews/:reviewId`, an example request is `{ "rating": 4, "comment": "Still lovely after a week" }`; the response uses the same review shape as the POST response above with the changed fields. A `GET /reviews/:reviewId` example response is:
-
-```json
-{
-  "_id": "507f1f77bcf86cd799439013",
-  "product_id": { "_id": "507f1f77bcf86cd799439011", "productId": "AbC123xyz0", "name": "Photo Frame", "slug": "photo-frame" },
-  "customer_id": { "_id": "507f1f77bcf86cd799439012", "name": "Asha" },
-  "rating": 5,
-  "comment": "Well made",
-  "images": [],
-  "createdAt": "2026-12-30T10:00:00.000Z",
-  "updatedAt": "2026-12-30T10:00:00.000Z"
-}
-```
-
-For `GET /reviews/customer/:customerId`, the response has the same `reviews`, `total`, and `pagination` envelope as the product listing; each item has `customer_id` as an ID and `product_id` populated with the product summary shown above. Neither GET endpoint accepts a request body.
-
-## Deployment and manual database work
-
-- Multi-document writes require MongoDB transactions, so the deployment must use a replica set or sharded cluster. A standalone server cannot complete review writes safely. The existing `MONGODB_URI`, Firebase Admin credentials, and dashboard JWT secret are used. Set the optional `CUSTOMER_APP_ORIGINS` to a comma-separated list of storefront origins when browser customers call the API; existing dashboard origins remain allowed.
-- Before enabling review writes, manually remove the old Product rating object and stored review count from existing documents; add `review_id: []` and `rating: 0` to Products, and add the same defaults to Customers. If you seed reviews, populate each reference array and calculate averages across all reviews. The backend does not perform a migration.
-- Manually create the `reviews` collection and its unique `{ product_id: 1, customer_id: 1 }` index, plus the secondary indexes declared in `ReviewSchema`. Auto creation and auto indexing are disabled for this collection so deploying code alone does not alter the database structure. The unique index must exist before accepting concurrent review submissions.
-- Existing product consumers must switch to the scalar `rating` and use `/reviews/product/:productId` for counts and paginated details. Existing Product create/update requests must omit rating data because only review operations own those fields. Existing legacy documents that are not manually updated may lack the new defaults in lean Product responses.
-- Review images are stored in the existing Firebase Storage bucket under `review_images/`; the deployed bucket rules and lifecycle should permit these server uploads. This API does not delete stored image objects when a review is deleted.
+For existing reviews, copy the linked Customer's current `name` into `customer_name`; supply a name for any review whose Customer is missing. Copy each Customer's legacy review ID array into `reviews`, then remove the legacy field from Customers. Remove the Customer reference from Review documents after the Customer arrays have been populated. Rebuild each Product's `review_id` array and each Customer's `reviews` array from valid Review IDs, and recompute ratings with the rules above. Remove any old Product rating object or stored review count. Do this in a controlled migration before deploying the new schema; do not erase the Customer association before copying it into `Customer.reviews`.

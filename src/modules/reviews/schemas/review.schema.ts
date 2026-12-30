@@ -22,12 +22,8 @@ export class Review {
   })
   product_id!: Types.ObjectId;
 
-  @Prop({
-    type: MongooseSchema.Types.ObjectId,
-    ref: 'Customer',
-    required: true,
-  })
-  customer_id!: Types.ObjectId;
+  @Prop({ required: true, trim: true, minlength: 1, maxlength: 200 })
+  customer_name!: string;
 
   @Prop({
     required: true,
@@ -58,10 +54,5 @@ export class Review {
 
 export type ReviewDocument = HydratedDocument<Review>;
 export const ReviewSchema = SchemaFactory.createForClass(Review);
-ReviewSchema.index(
-  { product_id: 1, customer_id: 1 },
-  { unique: true, name: 'review_product_customer_unique' },
-);
 ReviewSchema.index({ product_id: 1, createdAt: -1 });
 ReviewSchema.index({ product_id: 1, rating: -1 });
-ReviewSchema.index({ customer_id: 1, createdAt: -1 });

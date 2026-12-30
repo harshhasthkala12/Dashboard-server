@@ -57,7 +57,7 @@ describe('Reviews', () => {
     const ReviewModel = model(Review.name, ReviewSchema);
     const review = new ReviewModel({
       product_id: new Types.ObjectId(),
-      customer_id: new Types.ObjectId(),
+      customer_name: 'Asha',
       rating: 4,
       comment: 'Nice',
     });
@@ -67,19 +67,12 @@ describe('Reviews', () => {
     await expect(review.validate()).resolves.toBeUndefined();
     review.rating = 2.5;
     await expect(review.validate()).rejects.toThrow();
-    expect(ReviewSchema.indexes()).toEqual(
-      expect.arrayContaining([
-        expect.arrayContaining([
-          { product_id: 1, customer_id: 1 },
-          expect.objectContaining({ unique: true }),
-        ]),
-      ]),
-    );
+    expect(ReviewSchema.path('customer_id')).toBeUndefined();
+    expect(ReviewSchema.indexes()).toHaveLength(2);
     expect(ReviewSchema.indexes()).toEqual(
       expect.arrayContaining([
         [{ product_id: 1, createdAt: -1 }, {}],
         [{ product_id: 1, rating: -1 }, {}],
-        [{ customer_id: 1, createdAt: -1 }, {}],
       ]),
     );
   });
@@ -98,10 +91,12 @@ describe('Reviews', () => {
       {} as never,
     );
     const id = new Types.ObjectId();
-    expect(await service['average']('product_id', id, {} as never)).toBe(4.7);
-    expect(await service['average']('customer_id', id, {} as never)).toBe(0);
+    expect(await service['average']({ product_id: id }, {} as never)).toBe(4.7);
+    expect(await service['average']({ _id: { $in: [id] } }, {} as never)).toBe(
+      0,
+    );
     expect(aggregate).toHaveBeenCalledWith([
-      { $match: { customer_id: id } },
+      { $match: { _id: { $in: [id] } } },
       { $group: { _id: null, average: { $avg: '$rating' } } },
     ]);
   });
@@ -136,7 +131,7 @@ describe('ReviewAuthGuard', () => {
     expect(jwt.verifyAsync).not.toHaveBeenCalled();
   });
 
-  it('accepts dashboard JWT only for admin delete', async () => {
+  it('accepts dashboard JWT for admin writes', async () => {
     firebase.verifyCustomerToken.mockRejectedValue(
       new Error('Invalid Firebase token'),
     );
@@ -152,10 +147,20 @@ describe('ReviewAuthGuard', () => {
       switchToHttp: () => ({ getRequest: () => request }),
     } as never;
     await expect(guard.canActivate(context)).resolves.toBe(true);
-    expect(request.reviewActor).toEqual({ kind: 'admin' });
+    expect(request.reviewActor).toEqual({
+      kind: 'admin',
+      email: 'admin@example.com',
+    });
     request.method = 'PUT';
-    await expect(guard.canActivate(context)).rejects.toThrow();
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    request.method = 'GET';
+    request.url = '/reviews/admin?page=1';
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    request.method = 'POST';
+    request.url = '/reviews/admin';
+    await expect(guard.canActivate(context)).resolves.toBe(true);
     request.method = 'PATCH';
+    request.url = '/reviews/507f1f77bcf86cd799439011';
     await expect(guard.canActivate(context)).rejects.toThrow();
   });
 });
