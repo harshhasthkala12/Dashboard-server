@@ -42,6 +42,8 @@ export class ReviewAuthGuard implements CanActivate {
     if (
       request.method === 'DELETE' ||
       request.method === 'PUT' ||
+      (request.method === 'PATCH' &&
+        /\/reviews\/[^/]+\/status(?:\?|$)/.test(request.url ?? '')) ||
       request.url?.startsWith('/reviews/admin') ||
       request.url?.startsWith('/reviews/images')
     ) {

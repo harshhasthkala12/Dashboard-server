@@ -40,8 +40,8 @@ Collection: `products`; timestamps enabled; `versionKey: false`.
 | `seo` | ProductSeo | No | Empty object then subfield defaults | SEO metadata |
 | `status` | string enum | Yes | `draft`; `draft|active|inactive|archived` | Lifecycle state |
 | `tags` | string[] | No | `[]` | Labels |
-| `ratings` | ProductRating | No | Empty object then subfield defaults | Aggregate rating data |
-| `reviewCount` | number | No | 0, min 0 | Review count |
+| `rating` | number | No | 0, min 0, max 5 | Approved review average |
+| `review_id` | ObjectId[] | No | [] | Review references |
 | `isAvailable` | boolean | No | true | Coarse availability flag |
 | `isFeatured` | boolean | No | false | Featured-list filter flag |
 | `createdAt`, `updatedAt` | Date | Automatic | Mongoose timestamps | Audit timestamps |
@@ -91,13 +91,6 @@ The backend does not validate URL format. Image display ordering is a consumer c
 | `description` | string | No | Trim, max 170 |
 | `keywords` | string[] | No | `[]` |
 | `canonicalUrl` | string | No | Trim; no URL validator |
-
-#### ProductRating
-
-| Field | Type | Required | Default / validation |
-| --- | --- | --- | --- |
-| `average` | number | No | 0, range 0–5 |
-| `distribution` | Map<string,number> | No | Empty Map |
 
 ## Categories collection
 

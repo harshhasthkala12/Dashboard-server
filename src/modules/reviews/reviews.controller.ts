@@ -8,6 +8,7 @@ import {
   HttpStatus,
   Get,
   Param,
+  Patch,
   Post,
   Put,
   Query,
@@ -28,6 +29,7 @@ import {
   AdminCreateReviewDto,
   AdminReviewQueryDto,
   EditReviewDto,
+  ModerateReviewDto,
   ReviewQueryDto,
 } from './dto/review.dto';
 import { OptionalReviewAuthGuard, ReviewAuthGuard } from './review-auth.guard';
@@ -152,6 +154,20 @@ export class ReviewsController {
     @Req() request: ReviewRequest,
   ) {
     return this.reviews.update(id, dto, request.reviewActor);
+  }
+
+  @Patch(':reviewId/status')
+  @UseGuards(ReviewAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Approve or reject a review as an administrator' })
+  moderate(
+    @Param('reviewId') id: string,
+    @Body() body: ModerateReviewDto,
+    @Req() request: ReviewRequest,
+  ) {
+    if (body?.status !== 'approved' && body?.status !== 'rejected')
+      throw new BadRequestException('Status must be approved or rejected');
+    return this.reviews.moderate(id, body.status, request.reviewActor);
   }
 
   @Delete(':reviewId')

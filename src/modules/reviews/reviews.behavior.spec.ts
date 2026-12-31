@@ -90,7 +90,14 @@ function fixture() {
     findById: jest.fn(() => query(() => product)),
     exists: jest.fn(async () => true),
     updateOne: jest.fn(async (_filter: Row, update: Row) => {
-      if (update.$addToSet) product.review_id.push(update.$addToSet.review_id);
+      if (
+        update.$addToSet &&
+        !product.review_id.some(
+          (item: Types.ObjectId) =>
+            String(item) === String(update.$addToSet.review_id),
+        )
+      )
+        product.review_id.push(update.$addToSet.review_id);
       if (update.$pull)
         product.review_id = product.review_id.filter(
           (item: Types.ObjectId) =>
@@ -160,7 +167,8 @@ describe('review behavior', () => {
     );
     expect(review.customer_name).toBe('Asha');
     expect(f.customer.reviews).toEqual([review._id]);
-    expect(f.customer.rating).toBe(5);
+    expect(f.customer.rating).toBe(0);
+    expect(f.product.rating).toBe(0);
   });
 
   it('creates linked admin historical reviews', async () => {
@@ -176,7 +184,8 @@ describe('review behavior', () => {
     );
     expect(review.customer_name).toBe('Asha');
     expect(f.customer.reviews).toEqual([review._id]);
-    expect(f.rows[0]).not.toHaveProperty('customer_id');
+    expect(f.rows[0].customer_id).toEqual(f.customer._id);
+    expect(f.rows[0].status).toBe('pending');
   });
 
   it('creates unlinked admin historical reviews', async () => {
@@ -230,7 +239,7 @@ describe('review behavior', () => {
     await f.service.remove(String(linked._id), { kind: 'admin' });
     expect(f.customer.reviews).toHaveLength(0);
     expect(f.customer.rating).toBe(0);
-    expect(f.product.rating).toBe(1);
+    expect(f.product.rating).toBe(0);
   });
 
   it('lets an administrator delete an unlinked guest review', async () => {
@@ -262,22 +271,33 @@ describe('review behavior', () => {
     );
     expect(updated.customer_name).toBe('Guest');
     expect(updated.comment).toBe('Revised');
-    expect(f.product.rating).toBe(4);
+    expect(f.product.rating).toBe(0);
   });
 
-  it('includes guests in Product average and only links in Customer average', async () => {
+  it('counts approved reviews only, and recalculates moderation and edits', async () => {
     const f = fixture();
-    await f.service.create(
+    const first = await f.service.create(
       { product_id: String(f.product._id), rating: 5, comment: 'Linked' },
       { kind: 'customer', uid: 'uid' },
     );
-    await f.service.create({
+    const second = await f.service.create({
       product_id: String(f.product._id),
       customer_name: 'Guest',
       rating: 2,
       comment: 'Guest',
     });
+    expect(f.product.rating).toBe(0);
+    await f.service.moderate(String(first._id), 'approved', { kind: 'admin' });
+    expect(f.product.rating).toBe(5);
+    await f.service.moderate(String(second._id), 'approved', { kind: 'admin' });
     expect(f.product.rating).toBe(3.5);
     expect(f.customer.rating).toBe(5);
+    await f.service.update(String(first._id), { rating: 4 }, { kind: 'admin' });
+    expect(f.product.rating).toBe(3);
+    await f.service.moderate(String(first._id), 'rejected', { kind: 'admin' });
+    expect(f.product.rating).toBe(2);
+    await f.service.remove(String(second._id), { kind: 'admin' });
+    expect(f.product.rating).toBe(0);
+    expect(f.product.review_id).toEqual([first._id]);
   });
 });

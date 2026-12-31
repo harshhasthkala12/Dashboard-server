@@ -51,8 +51,8 @@ Issuer-secret header validation is implemented in `AuthService`, not a DTO.
 | `seo?` | Nested `ProductSeoDto` | — |
 | `status?` | `IsEnum(PRODUCT_STATUS)` | — |
 | `tags?` | `IsArray`, every value `IsString` | — |
-| `ratings?` | Nested `ProductRatingDto` | — |
-| `reviewCount?` | `IsInt`, `Min(0)` | — |
+| `rating` | Stored product field | Derived from approved reviews |
+| `review_id` | ObjectId[] | Review references |
 | `isAvailable?`, `isFeatured?` | `IsBoolean` | JSON booleans required; no string transform on bodies |
 
 Embedded DTOs:
@@ -62,7 +62,6 @@ Embedded DTOs:
 - `ProductAttributeDto`: string `name`; string-array `values`.
 - `ProductCustomizationDto`: optional booleans `text`, `images`, `spotifyLink`.
 - `ProductSeoDto`: optional strings `title`, `description`, `canonicalUrl`; optional string-array `keywords`. URL syntax and schema max lengths are not DTO validators.
-- `ProductRatingDto`: optional numeric `average` range 0–5; optional object `distribution`.
 
 `UpdateProductDto` is Swagger `PartialType(CreateProductDto)`, making every create field optional while retaining validators for supplied values.
 

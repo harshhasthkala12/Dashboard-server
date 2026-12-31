@@ -14,20 +14,7 @@ import {
   MaxLength,
   Matches,
   Min,
-  ValidateNested,
 } from 'class-validator';
-
-export class ReviewImageDto {
-  @ApiProperty()
-  @IsUrl({ require_protocol: true, protocols: ['https'] })
-  url!: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  altText?: string;
-}
 
 export class CreateReviewDto {
   @ApiProperty({ description: 'Product MongoDB ObjectId' })
@@ -55,13 +42,12 @@ export class CreateReviewDto {
   @MaxLength(5000)
   comment!: string;
 
-  @ApiPropertyOptional({ type: [ReviewImageDto] })
+  @ApiPropertyOptional({ type: [String] })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(5)
-  @ValidateNested({ each: true })
-  @Type(() => ReviewImageDto)
-  images?: ReviewImageDto[];
+  @IsUrl({ require_protocol: true, protocols: ['https'] }, { each: true })
+  images?: string[];
 }
 
 export class AdminCreateReviewDto extends CreateReviewDto {
@@ -87,13 +73,18 @@ export class EditReviewDto {
   @MaxLength(5000)
   comment?: string;
 
-  @ApiPropertyOptional({ type: [ReviewImageDto] })
+  @ApiPropertyOptional({ type: [String] })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(5)
-  @ValidateNested({ each: true })
-  @Type(() => ReviewImageDto)
-  images?: ReviewImageDto[];
+  @IsUrl({ require_protocol: true, protocols: ['https'] }, { each: true })
+  images?: string[];
+}
+
+export class ModerateReviewDto {
+  @ApiProperty({ enum: ['approved', 'rejected'] })
+  @IsIn(['approved', 'rejected'])
+  status!: 'approved' | 'rejected';
 }
 
 export class ReviewQueryDto {

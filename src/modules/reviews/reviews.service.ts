@@ -19,10 +19,12 @@ import {
   ReviewQueryDto,
 } from './dto/review.dto';
 import { Review, ReviewDocument } from './schemas/review.schema';
+import { calculateApprovedRating } from './approved-rating';
 import { ReviewActor } from './review-auth.guard';
 
 const PUBLIC_REVIEW_FIELDS =
   'product_id customer_name rating comment images createdAt updatedAt';
+const ADMIN_REVIEW_FIELDS = `${PUBLIC_REVIEW_FIELDS} status`;
 
 @Injectable()
 export class ReviewsService {
@@ -92,10 +94,12 @@ export class ReviewsService {
       [
         {
           product_id: product._id,
+          ...(customer ? { customer_id: customer._id } : {}),
           customer_name: customerName,
           rating: dto.rating,
           comment: dto.comment.trim(),
           images: dto.images ?? [],
+          status: 'pending',
         },
       ],
       { session },
@@ -119,7 +123,10 @@ export class ReviewsService {
     this.validateId(productId, 'product');
     if (!(await this.products.exists({ _id: productId })))
       throw new NotFoundException('Product not found');
-    const filter = { product_id: new Types.ObjectId(productId) };
+    const filter = {
+      product_id: new Types.ObjectId(productId),
+      status: 'approved' as const,
+    };
     const sort: Record<string, 1 | -1> =
       query.sort === 'highest'
         ? { rating: -1, createdAt: -1, _id: -1 }
@@ -141,7 +148,7 @@ export class ReviewsService {
   async one(reviewId: string) {
     this.validateId(reviewId, 'review');
     const review = await this.reviews
-      .findById(reviewId)
+      .findOne({ _id: reviewId, status: 'approved' })
       .select(PUBLIC_REVIEW_FIELDS)
       .populate('product_id', '_id productId name slug')
       .lean()
@@ -197,7 +204,7 @@ export class ReviewsService {
     const [reviews, total] = await Promise.all([
       this.reviews
         .find(filter)
-        .select(PUBLIC_REVIEW_FIELDS)
+        .select(ADMIN_REVIEW_FIELDS)
         .populate('product_id', '_id productId name slug')
         .sort({ createdAt: -1, _id: -1 })
         .skip((query.page - 1) * query.limit)
@@ -222,6 +229,31 @@ export class ReviewsService {
       if (dto.rating !== undefined) review.rating = dto.rating;
       if (dto.comment !== undefined) review.comment = dto.comment.trim();
       if (dto.images !== undefined) review.images = dto.images;
+      if (actor.kind === 'customer') review.status = 'pending';
+      await review.save({ session });
+      const customer = await this.customers
+        .findOne({ reviews: review._id })
+        .session(session)
+        .exec();
+      await this.syncRatings(review.product_id, customer?._id, session);
+      return this.publicReview(review);
+    });
+  }
+
+  async moderate(
+    reviewId: string,
+    status: 'approved' | 'rejected',
+    actor: ReviewActor,
+  ) {
+    this.admin(actor);
+    this.validateId(reviewId, 'review');
+    return this.connection.transaction(async (session) => {
+      const review = await this.reviews
+        .findById(reviewId)
+        .session(session)
+        .exec();
+      if (!review) throw new NotFoundException('Review not found');
+      review.status = status;
       await review.save({ session });
       const customer = await this.customers
         .findOne({ reviews: review._id })
@@ -268,8 +300,9 @@ export class ReviewsService {
     customerId: Types.ObjectId | undefined,
     session: ClientSession,
   ) {
-    const productRating = await this.average(
-      { product_id: productId },
+    const productRating = await calculateApprovedRating(
+      this.reviews,
+      productId,
       session,
     );
     await this.products.updateOne(
@@ -285,7 +318,7 @@ export class ReviewsService {
         .lean()
         .exec();
       const customerRating = await this.average(
-        { _id: { $in: customer?.reviews ?? [] } },
+        { _id: { $in: customer?.reviews ?? [] }, status: 'approved' },
         session,
       );
       await this.customers.updateOne(
@@ -363,6 +396,7 @@ export class ReviewsService {
       rating: review.rating,
       comment: review.comment,
       images: review.images,
+      status: review.status,
       createdAt: review.createdAt,
       updatedAt: review.updatedAt,
     };

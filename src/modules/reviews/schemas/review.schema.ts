@@ -1,11 +1,8 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
 
-@Schema({ _id: false })
-export class ReviewImage {
-  @Prop({ required: true, trim: true }) url!: string;
-  @Prop({ trim: true, maxlength: 200 }) altText?: string;
-}
+export const REVIEW_STATUSES = ['pending', 'approved', 'rejected'] as const;
+export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 
 @Schema({
   collection: 'reviews',
@@ -15,12 +12,17 @@ export class ReviewImage {
   autoIndex: false,
 })
 export class Review {
+  _id!: Types.ObjectId;
+
   @Prop({
     type: MongooseSchema.Types.ObjectId,
     ref: 'Product',
     required: true,
   })
   product_id!: Types.ObjectId;
+
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Customer' })
+  customer_id?: Types.ObjectId;
 
   @Prop({ required: true, trim: true, minlength: 1, maxlength: 200 })
   customer_name!: string;
@@ -42,11 +44,19 @@ export class Review {
   })
   comment!: string;
 
+  @Prop({ type: [String], default: [] })
+  images!: string[];
+
+  @Prop({ type: [String], default: [], select: false })
+  image_paths!: string[];
+
   @Prop({
-    type: [SchemaFactory.createForClass(ReviewImage)],
-    default: [],
+    type: String,
+    enum: REVIEW_STATUSES,
+    default: 'pending',
+    required: true,
   })
-  images!: ReviewImage[];
+  status!: ReviewStatus;
 
   createdAt!: Date;
   updatedAt!: Date;
@@ -54,5 +64,19 @@ export class Review {
 
 export type ReviewDocument = HydratedDocument<Review>;
 export const ReviewSchema = SchemaFactory.createForClass(Review);
-ReviewSchema.index({ product_id: 1, createdAt: -1 });
-ReviewSchema.index({ product_id: 1, rating: -1 });
+ReviewSchema.index(
+  { product_id: 1, customer_id: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { customer_id: { $exists: true } },
+    name: 'review_product_customer_unique',
+  },
+);
+ReviewSchema.index(
+  { product_id: 1, status: 1, createdAt: -1 },
+  { name: 'review_public_listing' },
+);
+ReviewSchema.index(
+  { customer_id: 1, createdAt: -1 },
+  { name: 'review_customer_listing' },
+);

@@ -137,8 +137,8 @@ Body fields:
 | `seo` | object | No | Optional strings `title`, `description`, `canonicalUrl`; optional string array `keywords`; schema title max 70, description max 170 |
 | `status` | string | No | `draft|active|inactive|archived`; schema default `draft` |
 | `tags` | string[] | No | Schema default `[]` |
-| `ratings` | object | No | Optional `average` number 0–5 and object `distribution`; schema defaults average 0/map empty |
-| `reviewCount` | integer | No | `>= 0`, schema default 0 |
+| `rating` | number | No | Approved review average, default 0 |
+| `review_id` | ObjectId[] | No | Review references, default [] |
 | `isAvailable` | boolean | No | Schema default true |
 | `isFeatured` | boolean | No | Schema default false |
 

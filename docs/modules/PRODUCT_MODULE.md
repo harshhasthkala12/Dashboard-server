@@ -15,7 +15,7 @@ The Product module is the storefront's product-discovery and purchase-entry syst
 - search from the global header or a dedicated results page;
 - combine rating, availability, category, price, and sort controls;
 - open a product by slug;
-- inspect ordered imagery, descriptions, ratings, tags, and attributes;
+- inspect ordered imagery, descriptions, rating, tags, and attributes;
 - select an active variant and enter product-enabled customization;
 - add a compact snapshot to a Redux cart persisted in <code>localStorage</code>;
 - carry product, variant, quantity, and customization data into checkout.
@@ -290,7 +290,7 @@ export interface Product {
 | <code>ProductAttribute</code> | <code>name</code>, <code>values[]</code> | Rendered as a definition-list row. No relationship to variant combinations is enforced. |
 | <code>ProductCustomization</code> | <code>text</code>, <code>images</code>, <code>spotifyLink</code> booleans | Flags enable optional shopper inputs. They are not the shopper-entered values. |
 | <code>ProductSeo</code> | optional title, description, keywords, canonical URL | Used only by detail metadata. |
-| <code>ProductRating</code> | average and numeric distribution map | Average is constrained to 0–5 in storage; distribution is not displayed. |
+| <code>rating</code> | scalar number | Average of approved reviews, constrained to 0–5. |
 
 The public projection deliberately omits Product <code>status</code>, Product <code>stockReference</code>, and Variant <code>stockReference</code>. Only records with status <code>active</code> are returned. There is no <code>specifications</code> field; <code>attributes</code> is the implemented descriptive model.
 

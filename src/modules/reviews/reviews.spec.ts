@@ -62,17 +62,26 @@ describe('Reviews', () => {
       comment: 'Nice',
     });
     expect(review.images).toEqual([]);
-    expect(Object.keys(ReviewSchema.paths)).not.toContain('status');
+    expect(review.status).toBe('pending');
+    expect(review.image_paths).toEqual([]);
     expect(Object.keys(ReviewSchema.paths)).not.toContain('title');
     await expect(review.validate()).resolves.toBeUndefined();
     review.rating = 2.5;
     await expect(review.validate()).rejects.toThrow();
-    expect(ReviewSchema.path('customer_id')).toBeUndefined();
-    expect(ReviewSchema.indexes()).toHaveLength(2);
+    expect(ReviewSchema.path('customer_id').instance).toBe('ObjectId');
+    expect(ReviewSchema.path('images').instance).toBe('Array');
+    expect(ReviewSchema.get('collection')).toBe('reviews');
+    expect(ReviewSchema.indexes()).toHaveLength(3);
     expect(ReviewSchema.indexes()).toEqual(
       expect.arrayContaining([
-        [{ product_id: 1, createdAt: -1 }, {}],
-        [{ product_id: 1, rating: -1 }, {}],
+        [
+          { product_id: 1, customer_id: 1 },
+          expect.objectContaining({
+            unique: true,
+            partialFilterExpression: { customer_id: { $exists: true } },
+          }),
+        ],
+        [{ product_id: 1, status: 1, createdAt: -1 }, expect.any(Object)],
       ]),
     );
   });
